@@ -19,9 +19,9 @@ like **"scratch that"**, **"select"** and **"spell that"**.
   second, faster computer of your own, you can choose to have that one do the
   recognising instead; what goes between the two is encrypted, and goes nowhere else.
 
-[![Watch the demo: writing C in VS Code by voice](docs/images/demo.png)](https://youtu.be/RrhKpiO7YL8)
+[![Watch the demo: writing an email in Outlook by voice](docs/images/demo.png)](https://youtu.be/t_mNaujjh_Q)
 
-*Watch the demo on YouTube: a small C program written in VS Code by voice (under 3 minutes).*
+*Watch the demo on YouTube: an email written in classic Outlook by voice (under 3 minutes).*
 
 ![Dictating into LibreOffice Writer](docs/images/writer.png)
 
