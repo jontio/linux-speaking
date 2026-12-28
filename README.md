@@ -1,5 +1,7 @@
 # Linux Speaking
 
+Directed by human, repo written by AI so results may vary and may be buggy! Please use with caution.
+
 Voice dictation that works *with* your programs instead of just typing at them. Say
 **"wake up"**, talk, and your words go into the document in front of you, with the
 spacing and capitals already right for where the cursor is. Edit by voice with commands
