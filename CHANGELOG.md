@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **"Correct" and "select" find a word that nearly sounds like the one you said**, when
+  nothing on the page is closer. A word the app doesn't know is often written one way when
+  it is dictated and another way when it is asked for: "correct Dayton's" was heard as
+  "datons" and wasn't found. Now the word with the same consonants and as many syllables is
+  taken, whatever its vowels.
 - **Settings is in tabs**: General, Dictation, Commands, My words, Speech model and
   Network, where it was one long page. The seventy tick boxes for commands and punctuation
   are one list in the Commands tab, saying what each does, with a box to search it by

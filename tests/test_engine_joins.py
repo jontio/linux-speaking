@@ -426,6 +426,33 @@ class AsReviewed(HeldBackAndDecided):
         self.assertIsNotNone(page.selection)
         self.assertEqual(page.text[page.selection[0]:page.selection[1]], "grown")
 
+    def test_a_word_that_nearly_sounds_like_the_one_on_the_page(self):
+        # A word the recogniser made up, and made up otherwise the second time: "Dayton's"
+        # on the page, "datons" when it is asked for. One of its vowels is another.
+        from tests.programs import Word
+        for command in ("correct datons", "Correct Daton's.", "select Datons"):
+            page = Word()
+            engine = self.engine(page)
+            self.said(engine, "Dayton's like the reference frame.")
+            self.said(engine, command)
+            self.assertIsNotNone(page.selection, command)
+            self.assertEqual(page.text[page.selection[0]:page.selection[1]], "Dayton's")
+
+    def test_nearly_alike_in_text(self):
+        from dictation.engine import alike_in_text
+        page = "The error is small. Dayton\u2019s like the frame"
+        self.assertEqual(alike_in_text("datons", page), ["Dayton\u2019s"])
+        self.assertEqual(alike_in_text("datons like the", page), ["Dayton\u2019s like the"])
+        # What sounds the same is taken before what nearly does, however far back it is.
+        self.assertEqual(alike_in_text("datons", "Daton's is one, Dayton's another"), ["Daton's"])
+        # Other consonants, another number of syllables, or too few to go by: another word.
+        for asked in ("datums", "dotty", "date", "dates", "daytonas"):
+            self.assertEqual(alike_in_text(asked, page), [], asked)
+        self.assertEqual(alike_in_text("cat", "the coat and the cut"), [])
+        # One word of a phrase may be off like that, not two: then it is something else.
+        self.assertEqual(alike_in_text("letter grown", "the later groan"), ["later groan"])
+        self.assertEqual(alike_in_text("letter winter", "the later wanter"), [])
+
     def test_alike_in_text(self):
         from dictation.engine import alike_in_text
         self.assertEqual(alike_in_text("groan", "I have grown a lot"), ["grown"])

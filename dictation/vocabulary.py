@@ -362,6 +362,13 @@ def sound_key(text: str) -> str:
     return re.sub(r"([^" + _VOWEL_SOUNDS + r".:])\1+", r"\1", "".join(key))
 
 
+def sound_frame(text: str) -> str:
+    """The consonants of `text` as it sounds, and a dot for each vowel, whichever it is:
+    "d.t.ns" for "Dayton's" and for "datons". Far too loose to say that two words are one.
+    It is for finding which word on the page was meant, where one of them must have been."""
+    return re.sub(f"[{_VOWEL_SOUNDS}:]", ".", sound_key(text))
+
+
 def _near(key: str) -> str:
     """A sound key with a short "u" for its first vowel taken as the short "o": "Junny" is
     near "Johnny". The two sounds are close, and a recogniser that has to make up a spelling

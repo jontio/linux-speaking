@@ -191,6 +191,8 @@ hand.
 you said them, that place is taken. Otherwise these are found as well:
 
 - words that sound the same: "select two" finds "2", "to" and "too";
+- a word that nearly sounds the same, where nothing closer is there: "correct datons" finds
+  "Dayton's";
 - a number written the other way: "twenty one" finds "21", and "1250" finds "1,250";
 - British and American spellings: "color" finds "colour";
 - initials without their dots: "US" finds "U.S.", and "pm" finds "p.m.";

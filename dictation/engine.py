@@ -195,11 +195,25 @@ def _sounds_same(one: str, other: str) -> bool:
             or other.lower() in alike(one.lower()))
 
 
+NEARLY_SAME = 3   # consonants two words must have in common, at least, to be nearly the same
+
+
+def _nearly_same(one: str, other: str) -> bool:
+    """Whether two words differ only in which vowels they have: "datons" and "Dayton's". A
+    word the recogniser made up is often made up otherwise the next time."""
+    frame = vocabulary.sound_frame(one)
+    return (len(frame.replace(".", "")) >= NEARLY_SAME
+            and frame == vocabulary.sound_frame(other))
+
+
 def alike_in_text(words: str, before: str, near: int = 80) -> list:
     """`words` with each word that is not in `before` put as the word there that sounds the
     same, where one does: "grown" for "groan", however the recogniser wrote it the first
     time. One word for one; a word already there as it was asked for is left, and the
-    nearest to the cursor wins where several sound the same. [] if nothing was changed."""
+    nearest to the cursor wins where several sound the same. [] if nothing was changed.
+
+    Where none sounds the same, one of the words may be put as the one there that nearly
+    does (see _nearly_same). Not two of them: that is some other phrase, and [] as well."""
     asked = plain_words(words).split()
     if not asked or not before:
         return []
@@ -207,13 +221,19 @@ def alike_in_text(words: str, before: str, near: int = 80) -> list:
     if not there:
         return []
     heard = {word.lower() for word in there}
-    out, changed = [], False
+    out, changed, nearly = [], False, 0
     for word in asked:
         if word.lower() in heard:
             out.append(word)
             continue
         alike_word = next((there_word for there_word in reversed(there)
                            if _sounds_same(word.lower(), there_word.lower())), "")
+        if not alike_word:
+            alike_word = next((there_word for there_word in reversed(there)
+                               if _nearly_same(word.lower(), there_word.lower())), "")
+            nearly += bool(alike_word)
+            if nearly > 1:
+                return []
         if alike_word and len(word) > 1 and len(alike_word) > 1:
             out.append(alike_word)
             changed = True
