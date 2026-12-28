@@ -1,6 +1,20 @@
 # Changelog
 
-## Unreleased
+## 0.7.0
+
+After updating to this version, these are left for you to do by hand:
+
+- **Thunderbird: add the add-on again from its file**, to have "redo that", and "scratch
+  that" putting back the words you said something over. In Thunderbird choose Add-ons and
+  Themes, the gear, Install Add-on From File, and pick `linux-speaking-thunderbird.xpi` in
+  the install folder. Then open a new message. The add-on from 0.6.0 still works without
+  them.
+- **Visual Studio Code: close it and open it again**, so that it loads the new
+  extension.
+- **LibreOffice: if it was open while you updated, close it once**, for ten seconds or
+  so. Its new extension goes in while it is closed.
+
+What is new:
 
 - **"Correct" and "select" find a word that nearly sounds like the one you said**, when
   nothing on the page is closer. A word the app doesn't know is often written one way when
