@@ -1,5 +1,7 @@
 # Programming in C and C++ with VS Code
 
+This is crap. It was an interesting experiment, but crap nonetheless. Maybe it could be made useful, but I have no interest in it.
+
 Dictating source code, in Visual Studio Code, on Linux and on Windows. Back to the
 [README](../README.md).
 

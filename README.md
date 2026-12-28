@@ -204,7 +204,7 @@ rest, for both systems, and says where the log is.
 | [Linux Speaking on Windows](docs/WINDOWS.md) | The same for Windows: what you need, installing, things to know, updating, uninstalling |
 | [Commands](docs/COMMANDS.md) | Everything you can say: commands, punctuation, the spelling box, your own words and shortcuts |
 | [Programs](docs/PROGRAMS.md) | How each program differs, other programs' text boxes, VS Code's panels |
-| [Programming in C and C++](docs/PROGRAMMING.md) | Dictating source code in VS Code |
+| [Programming in C and C++](docs/PROGRAMMING.md) | Dictating source code in VS Code (totally impractical and is garbage) |
 | [Speech models](docs/MODELS.md) | Choosing a model, noises and whispering, testing models on your voice, training one on your voice |
 | [Using another computer](docs/OTHER-COMPUTER.md) | Having a faster computer do the recognising |
 | [Troubleshooting](docs/TROUBLESHOOTING.md) | When something isn't working, on Linux and on Windows, and the log |
