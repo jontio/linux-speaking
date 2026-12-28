@@ -137,8 +137,8 @@ QTabBar::tab:selected {{ {chosen} }}
 QTabBar::tab:hover:!selected {{ {over} }}
 QHeaderView::section {{ {header} }}
 QTableWidget {{ gridline-color: #E5E5E5; }}
-QListView::indicator, QTableView::indicator {{ width: 13px; height: 13px; image: url({at}/box.png); }}
-QListView::indicator:checked, QTableView::indicator:checked {{ image: url({at}/box-on.png); }}
+QListView::indicator, QTableView::indicator, QTreeView::indicator {{ width: 13px; height: 13px; image: url({at}/box.png); }}
+QListView::indicator:checked, QTableView::indicator:checked, QTreeView::indicator:checked {{ image: url({at}/box-on.png); }}
 QProgressBar {{ {progress} text-align: center; }}
 QProgressBar::chunk {{ {chunk} }}"""
 
@@ -242,7 +242,7 @@ QPushButton:pressed {{ border: 1px solid #003C74; padding: 1px 10px; background:
 QPushButton:disabled {{ color: #ACA899; border: 1px solid #C9C7BA; background: #F5F4EA; }}
 {self.tick_boxes(at, "#ACA899")}
 
-QLineEdit, QPlainTextEdit, QTextEdit, QListWidget, QTableWidget {{
+QLineEdit, QPlainTextEdit, QTextEdit, QListWidget, QTableWidget, QTreeWidget {{
     border: 1px solid #7F9DB9; background: #FFFFFF; selection-background-color: #316AC5;
     selection-color: #FFFFFF; }}
 QLineEdit {{ min-height: 17px; padding: 1px 2px; }}
@@ -410,7 +410,7 @@ QPushButton:pressed {{ border: 1px solid #2C628B; background: {down}; }}
 QPushButton:disabled {{ color: #838383; border: 1px solid #ADB2B5; background: #F4F4F4; }}
 {self.tick_boxes(at, "#838383")}
 
-QLineEdit, QPlainTextEdit, QTextEdit, QListWidget, QTableWidget {{
+QLineEdit, QPlainTextEdit, QTextEdit, QListWidget, QTableWidget, QTreeWidget {{
     border: 1px solid #ABADB3; background: #FFFFFF; selection-background-color: #3399FF;
     selection-color: #FFFFFF; }}
 QLineEdit {{ min-height: 19px; padding: 1px 2px; }}
@@ -589,7 +589,7 @@ QPushButton:pressed {{ border: 1px solid #005499; padding: 1px 12px; background:
 QPushButton:disabled {{ color: #838383; border: 1px solid #BFBFBF; background: #CCCCCC; }}
 {self.tick_boxes(at, "#838383")}
 
-QLineEdit, QPlainTextEdit, QTextEdit, QListWidget, QTableWidget {{
+QLineEdit, QPlainTextEdit, QTextEdit, QListWidget, QTableWidget, QTreeWidget {{
     border: 1px solid #7A7A7A; background: #FFFFFF; selection-background-color: #0078D7;
     selection-color: #FFFFFF; }}
 QLineEdit {{ min-height: 19px; padding: 1px 2px; }}

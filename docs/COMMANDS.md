@@ -95,9 +95,15 @@ turning the microphone on and off, waking and sleeping, the microphone level, Se
 "What can I say?", "Getting started" (the welcome window again), the log, About, and
 Quit.
 
-Any command, and any punctuation word, can be switched off in Settings. Unticked, the
-words are typed as ordinary text. Rest the mouse on a line in Settings, or move to it
-with the Tab key, and a tip says more about it.
+Any command, and any punctuation word, can be switched off: the **Commands** tab of
+Settings lists them all. Unticked, the words are typed as ordinary text. Type or say a
+word in the box above the list to narrow it. The whole of what a command does is said
+under the list when its line is chosen.
+
+![The Commands tab of Settings](images/settings.png)
+
+The other tabs have the rest of the settings. Rest the mouse on one, or move to it with
+the Tab key, and a tip says more about it.
 
 ## "What can I say?"
 
@@ -214,8 +220,8 @@ nearest, and a notice asks for a number.
   usual.
 
 Kate, KWrite and boxes that are typed into show no numbers, and take the nearest place.
-Untick **Show numbers when several places match** in Settings to have the nearest taken
-everywhere.
+Untick **Show numbers when several places match**, in the Commands tab of Settings, to
+have the nearest taken everywhere.
 
 **A sentence can still begin with "Select" or "Correct".** What you said is typed, and
 nothing is selected, when:
@@ -238,7 +244,7 @@ the cursor. The notice tells you so, and "unselect that" puts it right.
 ## Punctuation
 
 Punctuation is said by name while dictating. Each line of this table is one tick box
-under Punctuation in Settings.
+under Punctuation, in the Commands tab of Settings.
 
 | Say | Types | To begin with |
 |---|---|---|
@@ -314,15 +320,16 @@ exception: the comma it puts after a greeting, as in "Hello, Bob", is left out, 
 theirs. Further on in a sentence it goes too, after "hello", "hi" and "hey", where the
 name ends what is said or is joined on to more: "so if I say hello Jill and I say hello
 Peter". Where the name begins something new the comma stays, as in "I said hello, Bob
-said goodbye". Untick **No comma after Hello or Hi** in Settings to have it back.
+said goodbye". Untick **No comma after Hello or Hi**, in the
+Dictation tab of Settings, to have it back.
 
 ### At the end of a phrase
 
 A recogniser hears each phrase by itself, cut where you paused, and ends nearly every one
 with a full stop, as if it were the whole of what you said. But a pause in the middle of
 a sentence, to think, gets one too, with a capital after it: "it should be an option.
-That the user can select." Settings has three ways to have it, under Formatting: **Full
-stops at the ends of phrases**.
+That the user can select." The Dictation tab of Settings has three ways to have it:
+**Full stops at the ends of phrases**.
 
 - **Only when I say "full stop"** (to begin with): the recogniser's stop is left off,
   and you say "full stop" or "question mark" where you want one. Nothing is ever put in
@@ -371,8 +378,8 @@ Words put into the middle of a sentence never get a full stop at their end, whic
 way is chosen.
 
 **Dictation samples.** How well any of this does depends on how you dictate: where you
-pause, and what your recogniser writes. Settings has **Record dictation samples…**: you
-dictate an email or a message into its box as you naturally would, put the text right
+pause, and what your recogniser writes. **Record dictation samples…** is in the Speech model
+tab of Settings: you dictate an email or a message into its box as you naturally would, put the text right
 to what you meant, and keep it. The sound of each phrase is kept with what was written
 for it and what you meant, on your computer only.
 
@@ -406,9 +413,10 @@ more by themselves. That takes well under a second.
 ## Putting right what was just typed
 
 A phrase is heard and typed by itself, and what you say next can show that part of it was
-wrong. Two things are done about that, each with a tick box in Settings.
+wrong. Two things are done about that, each with a tick box
+under Accuracy, in the Dictation tab of Settings.
 
-**Correct earlier words from context** (under Formatting). As a new phrase goes in, the end of what was typed before it is looked over
+**Correct earlier words from context.** As a new phrase goes in, the end of what was typed before it is looked over
 again with the new words beside it:
 
 - a word that should have been another that sounds the same: "take the cat too", and then
@@ -468,7 +476,7 @@ Pounds are written as money only where you say so: "UK pounds", "British pounds"
 "pounds sterling". "A hundred pounds" by itself may be a weight, so it is left in words.
 
 To have sums left as the recogniser wrote them, untick **Write money as figures**
-under Formatting in Settings.
+in the Dictation tab of Settings.
 
 ## The spelling box
 
@@ -509,13 +517,13 @@ So that its windows can be worked without the mouse:
 | show microphone level | Opens the microphone level. Also "show the level meter" |
 | close that window | Closes whichever of this program's windows is in front, or the one opened last. With none open, the words are typed like any others |
 
-They are one tick box in Settings, under "This program's windows", and it is on to
-begin with. "Close that window" never closes the spelling box, or the small window that
+They are one line in the Commands tab of Settings, under "This program's windows", and it
+is ticked to begin with. "Close that window" never closes the spelling box, or the small window that
 stands in for the tray icon on a desktop without a tray.
 
 The windows can be worked from the keyboard too: the Escape key closes a window, Enter
 presses the button that has the keyboard, and Alt with an underlined letter presses
-that button or jumps to that part of Settings.
+that button, or in Settings opens that tab or jumps to that part of it.
 
 ## The microphone level
 
@@ -631,8 +639,8 @@ and its name: "click OK", "click save", "click file", "click remember my choice"
 ## Your own shortcuts
 
 A few words of your own can stand for a longer text of your own: say "my address" and
-your address is typed. They are listed under **My shortcuts and commands** in Settings,
-one to a line: what you say, an equals sign, what is typed.
+your address is typed. They are listed under **My shortcuts and commands**, in the
+My words tab of Settings, one to a line: what you say, an equals sign, what is typed.
 
 ```
 my address = 12 High Street
@@ -725,8 +733,8 @@ To type a text that begins with one of these words and a colon, begin the line w
 ## Commands only
 
 If you want Linux Speaking for voice commands and not for dictation, tick **Commands
-only** in Settings, in the **My shortcuts and commands** box, and write a few commands
-of your own in the list above it. That is all there is to set up.
+only**, in the Commands tab of Settings, and write a few commands of your own in the My
+words tab. That is all there is to set up.
 
 With it ticked, nothing you say is typed. Only commands are acted on: the ones that
 come with Linux Speaking, and your own shortcuts and commands. Whatever else is heard is

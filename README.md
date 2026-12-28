@@ -134,7 +134,7 @@ that is already there as it is. Nothing needs administrator rights.
    (Parakeet Unified is NVIDIA's, under the NVIDIA Open Model License.
    [Speech models](docs/MODELS.md) has more.)
 3. **Look at the tray icon.** Purple with dots: loading. Orange with a "z": asleep, and
-   listening only for "wake up". Green: awake. Red with a line through it: off, with the
+   listening only for "wake up". Green: awake. Red with a line across it: off, with the
    microphone closed.
 4. **Click into** a Writer document, a Thunderbird message, a file in VS Code, or a Kate
    or KWrite window (on Windows: Word, an Outlook message, or VS Code).

@@ -380,7 +380,8 @@ if HAVE_QT and ALONE:
             with mock.patch.object(tray.QDesktopServices, "openUrl") as opened:
                 window.show_folder()
             self.assertTrue(os.path.isdir(self.folder))
-            self.assertEqual(opened.call_args[0][0].toLocalFile(), self.folder)
+            self.assertEqual(os.path.normpath(opened.call_args[0][0].toLocalFile()),
+                             os.path.normpath(self.folder))
 
         def test_corrections_made_in_a_sample_are_noted(self):
             import numpy as np
@@ -782,22 +783,23 @@ if HAVE_QT and ALONE:
             self.assertIs(window.shortcuts.lineWrapMode(), QPlainTextEdit.LineWrapMode.NoWrap)
 
         def test_scrolling_down_settings_over_a_long_list_of_shortcuts_moves_the_page(self):
-            from PyQt6.QtWidgets import QScrollArea
             window = tray.SettingsWindow(Engine())
+            window.show_tab("words")
+            scroll = window.pages["words"]
             self.addCleanup(window.deleteLater)
             window.shortcuts.setPlainText("\n".join(f"word {n} = text {n}" for n in range(40)))
             window.shortcuts_timer.stop()                    # nothing is to be saved by this
             window.resize(window.width(), 300)
             window.show()
             QApplication.processEvents()
-            page, box = window.findChild(QScrollArea).verticalScrollBar(), window.shortcuts.verticalScrollBar()
+            page, box = scroll.verticalScrollBar(), window.shortcuts.verticalScrollBar()
             self.assertGreater(page.maximum(), 0)
             self.assertGreater(box.maximum(), 0)
             window.shortcuts.setFocus()                      # it was typed in last, even
             took = wheel_from(window.shortcuts.viewport())   # the pointer is over the box
             self.assertGreater(page.value(), 0)              # and it is the page that moved
             self.assertEqual(box.value(), 0)
-            self.assertIs(took, window.findChild(QScrollArea).viewport())
+            self.assertIs(took, scroll.viewport())
             was = page.value()
             self.assertIs(wheel_from(box), took)             # over the box's own scroll bar, too
             self.assertGreater(page.value(), was)
@@ -1188,6 +1190,53 @@ if HAVE_QT and ALONE:
             self.assertIn("could not be reached", window.model_note.text())
             self.assertFalse(window.wanted)
 
+        def test_somebody_using_a_model_of_their_own_voice_is_offered_no_other(self):
+            from unittest import mock
+            engine = Engine()
+            engine.settings.model = "parakeet-mine"
+            with mock.patch.object(tray.training, "label", lambda folder, name:
+                                   "Mine: trained on your voice" if name == "parakeet-mine" else ""):
+                window = tray.WelcomeWindow(engine)
+                self.addCleanup(window.deleteLater)
+                window.refresh_model()
+                self.assertTrue(window.model_box.isHidden())
+                engine.settings.model = "small.en"
+                window.refresh_model()
+                self.assertFalse(window.model_box.isHidden())
+
+    class TheIcon(unittest.TestCase):
+        def test_each_state_has_a_mark_of_its_own_besides_its_colour(self):
+            def marks(icon):
+                """Where the white and yellow of it are: what is left without the colours."""
+                picture = icon.pixmap(24, 24).toImage()
+                return frozenset((x, y) for x in range(picture.width()) for y in range(picture.height())
+                                 if min(picture.pixelColor(x, y).red(),
+                                        picture.pixelColor(x, y).green()) > 200
+                                 and picture.pixelColor(x, y).alpha() > 200)
+            kinds = [tray.make_loading_icon(), tray.make_failed_icon(),
+                     *(tray.make_icon(state) for state in (State.OFF, State.ASLEEP, State.AWAKE)),
+                     tray.make_icon(State.AWAKE, commands=True), tray.make_icon(State.AWAKE, level=3)]
+            self.assertEqual(len({marks(icon) for icon in kinds}), len(kinds))
+
+        def test_it_is_drawn_for_each_size_and_not_shrunk(self):
+            icon = tray.make_icon(State.AWAKE)
+            self.assertEqual({size.width() for size in icon.availableSizes()}, set(tray.ICON_SIZES))
+            for pixels in tray.ICON_SIZES:
+                self.assertEqual(icon.pixmap(pixels, pixels).toImage(),
+                                 tray.make_pixmap(State.AWAKE, pixels=pixels).toImage()
+                                 .convertToFormat(icon.pixmap(pixels, pixels).toImage().format()))
+
+        def test_the_shortcuts_icon_is_written_again_after_an_update(self):
+            from unittest import mock
+            path = os.path.join(FOLDER, "try.png")
+            self.addCleanup(lambda: os.path.exists(path) and os.remove(path))
+            with mock.patch.object(config, "WINDOWS", False):      # Explorer isn't to be told
+                self.assertTrue(tray.renew_icon_file(path))        # there was none
+                self.assertFalse(tray.renew_icon_file(path))       # and it is up to date
+                os.utime(path, (1, 1))                             # older than the program
+                self.assertTrue(tray.renew_icon_file(path))
+            self.assertGreater(os.path.getsize(path), 100)
+
     class WhatCanISay(unittest.TestCase):
         def setUp(self):
             self.engine = Engine()
@@ -1310,18 +1359,18 @@ if HAVE_QT and ALONE:
 
         def test_tabbing_to_something_shows_its_tip_as_resting_the_mouse_on_it_does(self):
             asked = self.shown()
-            scratch, line = self.window.ticks["scratch"], self.window.ticks["new_line"]
-            self.focus(scratch)
-            self.assertEqual(asked, [scratch.toolTip()])
-            self.assertIn(settings_module.HELP["scratch"], asked[0])
-            self.focus(line)
-            self.assertIn("send the message", asked[-1])
-            QApplication.sendEvent(line, QFocusEvent(QEvent.Type.FocusOut, Qt.FocusReason.TabFocusReason))
+            money, tidy = self.window.ticks["money"], self.window.ticks["tidy"]
+            self.focus(money)
+            self.assertEqual(asked, [money.toolTip()])
+            self.focus(tidy)
+            self.assertEqual(asked[-1], tidy.toolTip())
+            self.assertNotEqual(*asked)
+            QApplication.sendEvent(tidy, QFocusEvent(QEvent.Type.FocusOut, Qt.FocusReason.TabFocusReason))
             self.assertIsNone(self.window.tips.showing)
 
         def test_a_click_shows_no_tip_and_there_is_no_strip_at_the_foot(self):
             asked = self.shown()
-            QApplication.sendEvent(self.window.ticks["undo"],
+            QApplication.sendEvent(self.window.ticks["money"],
                                    QFocusEvent(QEvent.Type.FocusIn, Qt.FocusReason.MouseFocusReason))
             self.assertEqual(asked, [])              # the mouse has its own way to the tip
             self.assertFalse(hasattr(self.window, "strip"))
@@ -1330,7 +1379,7 @@ if HAVE_QT and ALONE:
         def test_commands_only_is_a_tick_box_beside_the_list_of_commands_and_off(self):
             tick = self.window.ticks["commands_only"]
             self.assertFalse(tick.isChecked())
-            self.assertIs(tick.parentWidget(), self.window.shortcuts.parentWidget())
+            self.assertIs(tick.parentWidget(), self.window.commands.parentWidget())
             self.engine.asked.clear()
             tick.setChecked(True)
             self.assertTrue(self.engine.settings.enabled("commands_only"))
@@ -1390,16 +1439,81 @@ if HAVE_QT and ALONE:
             self.window.refresh_banner()
             self.assertTrue(self.window.banner_box.isHidden())
 
+        def test_each_setting_is_in_one_tab_and_each_command_in_the_list(self):
+            shown = set(self.window.ticks) | set(self.window.commands.items)
+            self.assertFalse(set(self.window.ticks) & set(self.window.commands.items))
+            self.assertEqual(shown | {"keep_final"},       # (that one is a choice of three)
+                             {item.key for item in settings_module.ITEMS
+                              if config.WINDOWS or item.key not in settings_module.WINDOWS_ONLY})
+            self.assertEqual([self.window.tabs.tabText(n).replace("&", "")
+                              for n in range(self.window.tabs.count())],
+                             ["General", "Dictation", "Commands", "My words", "Speech model", "Network"])
+
+        def test_a_command_is_switched_off_and_on_in_the_list(self):
+            line = self.window.commands.items["scratch"]
+            self.assertEqual(line.checkState(0), Qt.CheckState.Checked)
+            self.engine.asked.clear()
+            line.setCheckState(0, Qt.CheckState.Unchecked)
+            self.assertFalse(self.engine.settings.enabled("scratch"))
+            self.assertEqual(self.engine.asked, [("setting", "scratch")])     # once, at once
+            self.engine.settings.set("scratch", True)                         # elsewhere, meanwhile
+            self.engine.asked.clear()
+            self.window.model_changed()
+            self.assertEqual(line.checkState(0), Qt.CheckState.Checked)
+            self.assertEqual(self.engine.asked, [])      # following isn't choosing
+
+        def test_the_list_of_commands_narrows_by_typing_and_by_voice(self):
+            commands = self.window.commands
+            seen = lambda: [key for key, line in commands.items.items() if not line.isHidden()]
+            everything = len(seen())
+            self.assertEqual(commands.count.text(), f"{everything} commands")
+            commands.find.setText("Punctuation COMMA")
+            self.assertEqual(seen(), ["say:comma"])
+            self.assertEqual(commands.count.text(), "1 shown")
+            headings = [commands.list.topLevelItem(n) for n in range(commands.list.topLevelItemCount())]
+            self.assertEqual([h.text(0) for h in headings if not h.isHidden()], ["Punctuation"])
+            self.window.show()
+            self.window.show_tab("commands")
+            commands.on_find_focus(True)
+            self.assertIs(self.engine.targets.own, commands.own)
+            commands.find.selectAll()
+            self.engine.targets.own.request({"op": "insert", "text": "Scratch that."})
+            self.assertEqual(seen()[0], "scratch")
+            self.assertIn(settings_module.HELP["scratch"], commands.about.text())   # all of it
+            self.window.show_tab("general")             # out of sight, it takes no more words
+            self.assertIsNone(self.engine.targets.own)
+            commands.find.setText("xyzzy")
+            self.assertEqual((seen(), commands.count.text(), commands.about.text()), ([], "0 shown", ""))
+            commands.find.clear()
+            self.assertEqual(len(seen()), everything)
+
+        def test_no_letter_is_given_twice_in_one_tab(self):
+            import re
+            letters = lambda words: [found.lower() for text in words
+                                     for found in re.findall("&(\\w)", text.replace("&&", ""))]
+            always = letters([self.window.tabs.tabText(n) for n in range(self.window.tabs.count())]
+                             + [b.text() for b in self.window.findChildren(QPushButton)
+                                if not any(page.isAncestorOf(b) for page in self.window.pages.values())])
+            self.assertEqual(len(always), self.window.tabs.count() + 2)      # and Close, and the log
+            for name, page in self.window.pages.items():
+                parts = (page.findChildren(tray.QLabel) + page.findChildren(QPushButton)
+                         + page.findChildren(tray.QCheckBox))
+                used = always + letters([part.text() for part in parts]
+                                        + [box.title() for box in page.findChildren(tray.QGroupBox)])
+                self.assertEqual(len(used), len(set(used)), name)
+
         def test_it_never_opens_scrolling_sideways_where_the_screen_has_room(self):
+            self.window.show_tab("model")            # wide on every system: three buttons in a row
             self.window.show()
             self.window.resize(300, 500)
             APP.processEvents()
-            self.assertGreater(self.window.scroll.horizontalScrollBar().maximum(), 0)
+            page = self.window.pages["model"]
+            self.assertGreater(page.horizontalScrollBar().maximum(), 0)
             self.window.fit_page()
             APP.processEvents()
             widest = self.window.screen().availableGeometry().width() - 24
             if self.window.width() < widest:
-                self.assertEqual(self.window.scroll.horizontalScrollBar().maximum(), 0)
+                self.assertEqual(page.horizontalScrollBar().maximum(), 0)
             self.assertLessEqual(self.window.width(), widest)
 
         def test_the_recommended_model_is_parakeet_unified(self):
@@ -1611,6 +1725,12 @@ if HAVE_QT and ALONE:
             control.ask("settings")
             self.t.check_requests()
             self.assertTrue(self.t.settings_window.isVisible())
+            self.t.hub.show_settings("commands")       # as "What can I say?" asks for it
+            window = self.t.settings_window
+            self.assertIs(window.tabs.currentWidget(), window.pages["commands"])
+            self.t.show_settings.trigger()             # the menu's opens where it was left
+            self.assertIs(window.tabs.currentWidget(), window.pages["commands"])
+            window.show_tab("general")
             self.t.settings_window.hide()
             control.ask(control.SHOW)  # a second start, or the menu's entry
             self.t.check_requests()
@@ -1650,8 +1770,13 @@ if HAVE_QT and ALONE:
                 self.assertIs(self.t.icon_now(), self.t.failed_icon)
                 self.t.notify("failed")
                 self.assertIn("could not be loaded", self.said[0][1])
-                self.assertIn("Install or remove models", self.said[0][1])
+                self.assertIn("under \"Speech model\"", self.said[0][1])
                 self.assertFalse(self.t.settings_window.banner_box.isHidden())
+                self.t.on_show_settings()                # and that tab is the one it opens at
+                window = self.t.settings_window
+                self.assertIs(window.tabs.currentWidget(), window.pages["model"])
+                window.hide()
+                window.show_tab("general")
             finally:
                 self.engine.status.failed = ""
                 self.t.settings_window.refresh_banner()

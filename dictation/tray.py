@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import collections
+import math
 import os
 import queue
 import re
@@ -17,8 +18,8 @@ from PyQt6.QtCore import (
     QEvent, QObject, QPoint, QPointF, QRect, QRectF, QSize, Qt, QThread, QTimer, QUrl, pyqtSignal,
 )
 from PyQt6.QtGui import (
-    QAction, QColor, QDesktopServices, QIcon, QKeySequence, QPainter, QPalette, QPen, QPixmap,
-    QPolygonF, QShortcut, QTextCursor,
+    QAction, QColor, QDesktopServices, QIcon, QKeySequence, QPainter, QPainterPath, QPalette,
+    QPen, QPixmap, QPolygonF, QShortcut, QTextCursor,
 )
 from PyQt6.QtWidgets import (
     QAbstractItemView, QApplication, QCheckBox, QComboBox, QFileDialog, QGridLayout, QGroupBox,
@@ -26,7 +27,7 @@ from PyQt6.QtWidgets import (
     QHeaderView, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMenu, QMessageBox,
     QPlainTextEdit, QProgressBar, QPushButton, QScrollArea, QSystemTrayIcon, QTableWidget,
     QTableWidgetItem,
-    QTabWidget, QTextBrowser, QVBoxLayout, QWidget, QToolTip,
+    QTabWidget, QTextBrowser, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget, QToolTip,
 )
 
 from . import (APP_NAME, HOMEPAGE, __version__, actions, audio, autostart, bench as bench_module,
@@ -54,122 +55,150 @@ COLOURS = {
 }
 
 
-def make_loading_icon() -> QIcon:
-    """Three dots on a purple disc: the speech models are still loading."""
-    size = 64
-    pixmap = QPixmap(size, size)
-    pixmap.fill(Qt.GlobalColor.transparent)
-    p = QPainter(pixmap)
-    p.setRenderHint(QPainter.RenderHint.Antialiasing)
-    p.setPen(Qt.PenStyle.NoPen)
-    p.setBrush(QColor(LOADING_COLOUR))
-    p.drawEllipse(2, 2, size - 4, size - 4)
-    p.setBrush(QColor("white"))
-    for x in (16, 32, 48):
-        p.drawEllipse(QPointF(x, 32), 5.5, 5.5)
-    p.end()
-    return QIcon(pixmap)
+ICON_SIZES = (16, 20, 24, 32, 48, 64)  # a tray's icon is one of these, whatever the screen
+TOO_LOUD = "#e53935"  # the meter's colour when the microphone is distorting
 
 
-def make_failed_icon(pixels: int = 64) -> QIcon:
-    """An exclamation mark on a dark grey disc: no speech model could be loaded, so
-    nothing can be recognised until that is put right. A shape and a colour of its own,
-    like none of the others."""
-    size = 64
+def icon_of(draw, more: tuple = ()) -> QIcon:
+    """An icon drawn at each size it is shown at. Shrunk from one large picture, thin lines
+    turn to a blur in a tray."""
+    icon = QIcon()
+    for pixels in (*ICON_SIZES, *more):
+        icon.addPixmap(draw(pixels))
+    return icon
+
+
+def start_icon(pixels: int, colour: str, rim: str = "") -> tuple:
+    """(picture, painter) with a speech bubble on it, on a grid of 64 whatever its size.
+    Its tail is at the left, clear of where the level bar goes."""
     pixmap = QPixmap(pixels, pixels)
     pixmap.fill(Qt.GlobalColor.transparent)
     p = QPainter(pixmap)
     p.setRenderHint(QPainter.RenderHint.Antialiasing)
-    p.scale(pixels / size, pixels / size)
-    p.setPen(QPen(QColor("#d0d0d0"), 3))  # a pale rim, so that it shows on a dark panel too
-    p.setBrush(QColor(FAILED_COLOUR))
-    p.drawEllipse(QRectF(3.5, 3.5, size - 7, size - 7))
+    p.scale(pixels / 64, pixels / 64)
+    bubble = QPainterPath()
+    bubble.addRoundedRect(QRectF(2, 2, 60, 46), 12, 12)
+    tail = QPainterPath()
+    tail.addPolygon(QPolygonF([QPointF(6, 38), QPointF(6, 62), QPointF(23, 46)]))
+    tail.closeSubpath()
+    p.setPen(QPen(QColor(rim), 3) if rim else Qt.PenStyle.NoPen)
+    p.setBrush(QColor(colour))
+    p.drawPath(bubble.united(tail))
     p.setPen(Qt.PenStyle.NoPen)
-    p.setBrush(QColor("#ffd54a"))
-    p.drawRoundedRect(QRectF(27, 11, 10, 30), 5, 5)
-    p.drawEllipse(QPointF(32, 50), 6, 6)
-    p.end()
-    return QIcon(pixmap)
+    return pixmap, p
 
 
-TOO_LOUD = "#e53935"  # the meter's colour when the microphone is distorting
+def draw_line(p, points: list, *strokes: tuple) -> None:
+    """A line with round ends through the points, once for each (colour, width)."""
+    for colour, width in strokes:
+        pen = QPen(QColor(colour), width)
+        pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+        pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+        p.setPen(pen)
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        p.drawPolyline(QPolygonF([QPointF(x, y) for x, y in points]))
 
 
-def make_icon(state: State, level: int = 0, pixels: int = 64, meter: bool = True,
-              loud: bool = False, commands: bool = False) -> QIcon:
-    """A microphone on a coloured disc, with a slash when off, a "z" when asleep, a "C"
-    when only commands are acted on, and a level bar when on. Each state has a shape of its own as well
-    as a colour, for anyone who can't tell the colours apart."""
-    return QIcon(make_pixmap(state, level, pixels, meter, loud, commands))
+def make_loading_icon() -> QIcon:
+    """Three dots in a purple bubble: the speech models are still loading."""
+    def draw(pixels: int) -> QPixmap:
+        pixmap, p = start_icon(pixels, LOADING_COLOUR)
+        p.setBrush(QColor("white"))
+        for x in (16, 32, 48):
+            p.drawEllipse(QPointF(x, 25), 5.5, 5.5)
+        p.end()
+        return pixmap
+    return icon_of(draw)
+
+
+def make_failed_icon() -> QIcon:
+    """An exclamation mark in a dark grey bubble: no speech model could be loaded, so
+    nothing can be recognised until that is put right. A mark and a colour of its own,
+    like none of the others."""
+    def draw(pixels: int) -> QPixmap:
+        # (A pale rim, so that it shows on a dark panel too.)
+        pixmap, p = start_icon(pixels, FAILED_COLOUR, rim="#d0d0d0")
+        p.setBrush(QColor("#ffd54a"))
+        p.drawRoundedRect(QRectF(27.5, 8, 9, 21), 4.5, 4.5)
+        p.drawEllipse(QPointF(32, 37), 5, 5)
+        p.end()
+        return pixmap
+    return icon_of(draw)
+
+
+def make_icon(state: State, level: int = 0, meter: bool = True, loud: bool = False,
+              commands: bool = False, more: tuple = ()) -> QIcon:
+    """A speech bubble with a text cursor in it, in the colour of the state: a slash in
+    place of the cursor when off, a "z" when asleep, a "C" when only commands are acted on,
+    and a level bar when on. Each state has a mark of its own as well as a colour, for
+    anyone who can't tell the colours apart."""
+    return icon_of(lambda pixels: make_pixmap(state, level, pixels, meter, loud, commands),
+                   more)
 
 
 def make_pixmap(state: State, level: int = 0, pixels: int = 64, meter: bool = True,
                 loud: bool = False, commands: bool = False) -> QPixmap:
-    size = 64  # drawn on a 64-unit grid, scaled to `pixels`
-    pixmap = QPixmap(pixels, pixels)
-    pixmap.fill(Qt.GlobalColor.transparent)
-    p = QPainter(pixmap)
-    p.setRenderHint(QPainter.RenderHint.Antialiasing)
-    p.scale(pixels / size, pixels / size)
-    p.setPen(Qt.PenStyle.NoPen)
-    p.setBrush(QColor(COLOURS[state]))
-    p.drawEllipse(2, 2, size - 4, size - 4)
-    white = QColor("white")
-    p.setBrush(white)
-    p.drawRoundedRect(QRectF(25, 12, 14, 26), 7, 7)  # the mic body
-    pen = QPen(white, 4)
-    pen.setCapStyle(Qt.PenCapStyle.RoundCap)
-    p.setPen(pen)
-    p.setBrush(Qt.BrushStyle.NoBrush)
-    p.drawArc(QRectF(18, 16, 28, 28), 180 * 16, 180 * 16)  # the cradle
-    p.drawLine(QPointF(32, 44), QPointF(32, 52))
-    p.drawLine(QPointF(24, 52), QPointF(40, 52))
+    pixmap, p = start_icon(pixels, COLOURS[state])
     if state is State.OFF:
-        slash = QPen(white, 6)
-        slash.setCapStyle(Qt.PenCapStyle.RoundCap)
-        p.setPen(slash)
-        p.drawLine(QPointF(14, 50), QPointF(50, 14))
-    elif meter:
-        # Level meter along the bottom: dark track, bright fill.
-        p.setPen(Qt.PenStyle.NoPen)
+        draw_line(p, [(18, 39), (46, 11)], ("white", 7))
+        p.end()
+        return pixmap
+    asleep = state is State.ASLEEP and meter
+    commands = commands and state is not State.ASLEEP and meter
+    # The cursor, moved over where there is a letter in the corner. Its lines are whole
+    # dots wide in a small icon, and lie on the dots, so that they are sharp.
+    dot = 64 / pixels
+    thick = max(1, round(5 / dot)) * dot if pixels < 48 else 5
+    left = round((22 if asleep or commands else 32) / dot - thick / dot / 2) * dot
+    top, foot = round(10 / dot) * dot, round(40 / dot) * dot
+    reach = max(1, round(6 / dot)) * dot
+    p.setBrush(QColor("white"))
+    for box in (QRectF(left, top, thick, foot - top),
+                QRectF(left - reach, top, thick + 2 * reach, thick),
+                QRectF(left - reach, foot - thick, thick + 2 * reach, thick)):
+        p.drawRect(box)
+    if meter:
+        # Level meter under the bubble, beside its tail: dark track, bright fill.
         p.setBrush(QColor(0, 0, 0, 200))
-        p.drawRoundedRect(QRectF(2, 50, 60, 13), 4, 4)
+        p.drawRoundedRect(QRectF(22, 50, 42, 13), 4, 4)
         if loud:  # a full red bar: too loud
             p.setBrush(QColor(TOO_LOUD))
-            p.drawRoundedRect(QRectF(4, 52, 56, 9), 3, 3)
+            p.drawRoundedRect(QRectF(24, 52, 38, 9), 3, 3)
         elif level:
             p.setBrush(QColor("#ffe45c"))
-            p.drawRoundedRect(QRectF(4, 52, 56 * level / config.LEVEL_STEPS, 9), 3, 3)
-    if state is State.ASLEEP and meter:
-        # Asleep: a "z" at the top right, dark-edged so that it stands clear of the disc.
-        # Without it, asleep and awake differed only in being orange or green.
-        shape = [QPointF(41, 5), QPointF(59, 5), QPointF(41, 25), QPointF(59, 25)]
-        for colour, width in ((QColor(0, 0, 0, 215), 9.5), (white, 5.0)):
-            stroke = QPen(colour, width)
-            stroke.setCapStyle(Qt.PenCapStyle.RoundCap)
-            stroke.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
-            p.setPen(stroke)
-            p.setBrush(Qt.BrushStyle.NoBrush)
-            p.drawPolyline(QPolygonF(shape))
-    elif commands and state not in (State.OFF, State.ASLEEP) and meter:
-        # Commands only (a choice in Settings): a "C" in the same corner, drawn the same
-        # way. Nothing is typed while it shows, which nobody should have to find out by
-        # dictating.
-        for colour, width in ((QColor(0, 0, 0, 215), 9.5), (white, 5.0)):
-            stroke = QPen(colour, width)
-            stroke.setCapStyle(Qt.PenCapStyle.RoundCap)
-            p.setPen(stroke)
-            p.setBrush(Qt.BrushStyle.NoBrush)
-            p.drawArc(QRectF(41, 4, 19, 21), 50 * 16, 260 * 16)
+            p.drawRoundedRect(QRectF(24, 52, 38 * level / config.LEVEL_STEPS, 9), 3, 3)
+    dark = QColor(0, 0, 0, 215)   # round each letter, so that it stands clear of the bubble
+    if asleep:
+        # Without the "z", asleep and awake would differ only in being orange or green.
+        draw_line(p, [(41, 6), (58, 6), (41, 26), (58, 26)], (dark, 9.5), ("white", 5))
+    elif commands:
+        # Commands only (a choice in Settings): a "C" in the same corner. Nothing is typed
+        # while it shows, which nobody should have to find out by dictating.
+        around = [math.radians(degrees) for degrees in range(50, 311, 20)]
+        draw_line(p, [(50.5 + 9.5 * math.cos(at), 16 - 10.5 * math.sin(at)) for at in around],
+                  (dark, 9.5), ("white", 5))
     p.end()
     return pixmap
 
 
 def write_app_icon(path: str, pixels: int = 256) -> None:
-    """Save the green microphone as a picture, for the application menu. A name ending
-    in .ico gives a Windows icon."""
+    """Save the green bubble as a picture, for the application menu. A name ending in .ico
+    gives a Windows icon."""
     kind = "ICO" if path.lower().endswith(".ico") else "PNG"
     make_pixmap(State.AWAKE, pixels=pixels, meter=False).save(path, kind)
+
+
+def renew_icon_file(path: str) -> bool:
+    """Write the app's icon there if there is none, or if this program is newer than it,
+    as after an update that draws it another way. Whether it was written."""
+    if os.path.exists(path) and os.path.getmtime(path) >= os.path.getmtime(__file__):
+        return False
+    write_app_icon(path)
+    if config.WINDOWS:
+        import ctypes
+        # Windows keeps the pictures of shortcuts: SHCNE_ASSOCCHANGED has it read them again.
+        ctypes.windll.shell32.SHChangeNotify(0x08000000, 0, None, None)
+    return True
 
 
 class Bridge(QObject):
@@ -471,7 +500,9 @@ class Hub:
     the key, to say something in a notice. The tray fills these in. Left as they are,
     they do nothing, so that a window can be made and tried by itself."""
 
-    def show_settings(self) -> None: pass
+    def show_settings(self, tab: str = "") -> None:
+        """`tab` is one of SettingsWindow.TABS, or "" for the one last looked at."""
+
     def show_help(self) -> None: pass
     def show_log(self) -> None: pass
     def wake(self) -> None: pass
@@ -615,6 +646,12 @@ class PageText(QPlainTextEdit):
         self.wheel_is_mine = False
         for bar in (self.verticalScrollBar(), self.horizontalScrollBar()):
             bar.installEventFilter(self)   # the wheel over its own scroll bars, likewise
+
+    def sizeHint(self) -> QSize:
+        """As high as the least it was given, where Qt asks for ten lines: what is left of
+        the page is shared out, and the page scrolls only where there isn't that much."""
+        hint = super().sizeHint()
+        return QSize(hint.width(), self.minimumHeight() or hint.height())
 
     def mousePressEvent(self, event) -> None:
         self.wheel_is_mine = True
@@ -1025,6 +1062,12 @@ class Letters:
     def __init__(self):
         self.used = set()
 
+    def page(self) -> "Letters":
+        """For one tab of a window: those left over from what is in view beside it."""
+        rest = Letters()
+        rest.used = set(self.used)
+        return rest
+
     def __call__(self, text: str) -> str:
         starts = [at for at, c in enumerate(text)
                   if c.isalpha() and (at == 0 or not text[at - 1].isalpha())]
@@ -1148,11 +1191,151 @@ class StartTick(QWidget):
         self.refresh(problem)
 
 
-class SettingsWindow(Window):
-    """Tick boxes for every voice command and punctuation word. Changes apply at once."""
+def searched(text: str) -> list:
+    """The words to look for in a list. What is said comes with a full stop, at times."""
+    return [word.rstrip(".,?!") or word for word in text.lower().split()]
 
-    FIRST_SPOKEN = "Waking and sleeping"  # the first group of things to say
-    OWN_GROUP = "My shortcuts and commands"  # the box, and the group of the tick box in it
+
+class CommandList(QWidget):
+    """Every spoken command and sign, each with a tick box, what to say and what it does:
+    the Commands tab of Settings. A box above narrows the list, by typing or by voice."""
+
+    def __init__(self, engine: Engine, on_tick, alt=lambda text: text):
+        super().__init__()
+        self.engine = engine
+        self.on_tick = on_tick        # called with a setting and whether it is now ticked
+        self.items = {}               # by setting: its line in the list
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        row = QHBoxLayout()
+        label = QLabel(alt("Find:"))
+        self.find = FindBox()
+        self.find.setClearButtonEnabled(True)
+        self.find.setPlaceholderText("Type or say a word to search")
+        self.find.setAccessibleName("Find in the list of commands")
+        self.find.textChanged.connect(lambda _: self.narrow())
+        self.own = OwnLine(self.find)   # dictation goes into it while it has the keyboard
+        self.find.focused.connect(self.on_find_focus)
+        label.setBuddy(self.find)
+        self.count = QLabel()
+        row.addWidget(label)
+        row.addWidget(self.find, 1)
+        row.addWidget(self.count)
+        layout.addLayout(row)
+        self.list = QTreeWidget()
+        self.list.setHeaderLabels(["Say", "What it does"])
+        self.list.setAccessibleName("Voice commands")
+        self.list.setRootIsDecorated(False)
+        self.list.setItemsExpandable(False)
+        self.list.setWordWrap(True)
+        self.list.setIndentation(12)
+        groups = {}
+        for item in ITEMS:
+            if item.key in settings_module.OPTIONS or (item.key in WINDOWS_ONLY
+                                                       and not config.WINDOWS):
+                continue              # a setting, not something to say
+            if item.group not in groups:
+                heading = groups[item.group] = QTreeWidgetItem(self.list, [item.group])
+                heading.setFlags(Qt.ItemFlag.ItemIsEnabled)
+                bold = heading.font(0)
+                bold.setBold(True)
+                heading.setFont(0, bold)
+                heading.setFirstColumnSpanned(True)
+            said, about = self.words(item)
+            line = QTreeWidgetItem(groups[item.group], [said, about.split(". ")[0].rstrip(".")])
+            for column in (0, 1):
+                line.setToolTip(column, tip(about))
+            line.setData(1, Qt.ItemDataRole.UserRole, about)
+            line.setData(1, Qt.ItemDataRole.AccessibleTextRole, about)
+            line.setFlags(Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsSelectable
+                          | Qt.ItemFlag.ItemIsUserCheckable)
+            line.setData(0, Qt.ItemDataRole.UserRole, item.key)
+            self.items[item.key] = line
+        self.list.expandAll()
+        self.list.itemChanged.connect(self.on_changed)
+        self.list.currentItemChanged.connect(lambda line, _: self.tell(line))
+        layout.addWidget(self.list, 1)
+        # The rest of what the chosen line does: the list has room for its first sentence.
+        self.about = QLabel()
+        self.about.setWordWrap(True)
+        self.about.setAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)
+        self.about.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        layout.addWidget(self.about)
+        self.refresh()
+        self.narrow()
+
+    @staticmethod
+    def words(item) -> tuple:
+        """(what to say, what it does). For a sign, what it does is the sign itself."""
+        if item.key.startswith("say:"):
+            said, _, sign = item.label.partition("  ")
+            return said, f"Types {sign}"
+        return item.label, help_for(item.key)
+
+    def fit(self) -> None:
+        """The first column as wide as nearly all of what is in it; the longest wrap."""
+        metrics = self.list.fontMetrics()
+        wide = sorted(metrics.horizontalAdvance(line.text(0)) for line in self.items.values())
+        self.list.setColumnWidth(0, wide[len(wide) * 9 // 10] + 2 * self.list.indentation() + 40)
+        self.list.setMinimumHeight(metrics.lineSpacing() * 14)
+        self.about.setFixedHeight(self.about.fontMetrics().lineSpacing() * 2 + 4)
+
+    def tell(self, line) -> None:
+        """Say under the list all of what the chosen command does."""
+        key = line.data(0, Qt.ItemDataRole.UserRole) if line is not None else None
+        self.about.setText(f"{line.text(0)}: {line.data(1, Qt.ItemDataRole.UserRole)}"
+                           if key else "")
+
+    def refresh(self) -> None:
+        """Tick what is switched on: another window may have changed it."""
+        self.list.blockSignals(True)
+        for key, line in self.items.items():
+            line.setCheckState(0, Qt.CheckState.Checked if self.engine.settings.enabled(key)
+                               else Qt.CheckState.Unchecked)
+        self.list.blockSignals(False)
+        self.list.viewport().update()
+
+    def on_changed(self, line, column: int) -> None:
+        key = line.data(0, Qt.ItemDataRole.UserRole)
+        on = line.checkState(0) == Qt.CheckState.Checked
+        if key and on != self.engine.settings.enabled(key):
+            self.on_tick(key, on)
+
+    def narrow(self) -> None:
+        """Show the lines whose words, or whose group, have every word typed in the box."""
+        wanted, count, first = searched(self.find.text()), 0, None
+        for at in range(self.list.topLevelItemCount()):
+            heading = self.list.topLevelItem(at)
+            left = 0
+            for line in (heading.child(n) for n in range(heading.childCount())):
+                about = line.data(1, Qt.ItemDataRole.UserRole)
+                words = f"{heading.text(0)} {line.text(0)} {about}".lower()
+                shown = all(word in words for word in wanted)
+                line.setHidden(not shown)
+                left += shown
+                first = first or (line if shown else None)
+            heading.setHidden(not left)
+            count += left
+        chosen = self.list.currentItem()
+        if chosen is None or chosen.isHidden():   # the line told of is one that can be seen
+            self.list.setCurrentItem(first)
+        self.count.setText(f"{count} shown" if wanted else f"{count} commands")
+
+    def on_find_focus(self, has: bool) -> None:
+        lend_box(self.engine, self.own, has and self.isVisible())
+
+    def hideEvent(self, event) -> None:
+        self.on_find_focus(False)
+        super().hideEvent(event)
+
+
+class SettingsWindow(Window):
+    """Everything that can be chosen, a tab for each kind. Changes apply at once."""
+
+    OWN_GROUP = "My shortcuts and commands"  # the box, and the heading in "What can I say?"
+    # The tabs, in order, by the name the rest of the app asks for one.
+    TABS = (("general", "General"), ("dictation", "Dictation"), ("commands", "Commands"),
+            ("words", "My words"), ("model", "Speech model"), ("network", "Network"))
 
     def __init__(self, engine: Engine, hub: Hub | None = None):
         super().__init__()
@@ -1161,7 +1344,9 @@ class SettingsWindow(Window):
         self.on_setting = lambda key: None  # the tray's own reaction to a changed tick box
         self.setWindowTitle("Settings")  # the desktop adds the program's name to each title
         self.extension_problem = ""  # why the Writer extension couldn't be put in, if so
-        alt = self.alt = Letters()
+        self.ticks = {}  # by setting: those that do nothing as things stand are greyed
+        self.tick_text = {}  # by setting: (its line, what of its line is said in its help)
+        shared = Letters()   # for what is in view whichever tab is
         outer = QVBoxLayout(self)
         # What is wrong just now, in words, where there is anything: see refresh_banner().
         self.banner_box = QWidget()
@@ -1175,59 +1360,33 @@ class SettingsWindow(Window):
         self.banner = QLabel()
         self.banner.setWordWrap(True)
         self.banner.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
-        self.banner_log = QPushButton(alt("Open the log"))
+        self.banner_log = QPushButton(shared("Open the log"))
         self.banner_log.clicked.connect(lambda: self.hub.show_log())
         explain(self.banner_log, "Shows the program's log.")
         row.addWidget(self.banner, 1)
         row.addWidget(self.banner_log, 0, Qt.AlignmentFlag.AlignTop)
         outer.addWidget(self.banner_box)
-        close = QPushButton(alt("Close"))  # made first, so that C is its letter
-        inner = QWidget()
-        layout = QVBoxLayout(inner)
-        layout.addWidget(self.model_box())
-        if config.WINDOWS:
-            layout.addWidget(self.microphone_box())
-        layout.addWidget(self.words_box())
-        if hasattr(engine.settings, "set_shortcuts"):
-            layout.addWidget(self.shortcuts_box())
-        layout.addWidget(self.remote_box())
-        groups = dict(getattr(self, "own_groups", {}))   # a box that is there already
-        self.ticks = {}  # by setting: those that do nothing as things stand are greyed
-        self.tick_text = {}  # by setting: (its line, what of its line is said in its help)
-        for item in ITEMS:
-            if item.key in WINDOWS_ONLY and not config.WINDOWS:
-                continue
-            if item.group not in groups:
-                if item.group == self.FIRST_SPOKEN:
-                    layout.addWidget(QLabel("Voice commands. Untick one to have it typed as "
-                                            "words instead."))
-                box = QGroupBox(alt(item.group))  # Alt and the letter jumps to the group
-                box.setLayout(QVBoxLayout())
-                layout.addWidget(box)
-                groups[item.group] = box
-            if item.key == "keep_final":
-                # Not a tick box any more: a choice of three (see joins.py).
-                groups[item.group].layout().addLayout(self.sentence_ends_row())
-                continue
-            self.tick_text[item.key] = tick_words(item.label)
-            tick = QCheckBox(self.tick_text[item.key][0].replace("&", "&&"))
-            tick.setChecked(engine.settings.enabled(item.key))
-            tick.toggled.connect(lambda on, key=item.key: (
-                engine.settings.set(key, on), engine.setting_changed(key),
-                self.on_setting(key)))
-            groups[item.group].layout().addWidget(tick)
-            self.ticks[item.key] = tick
-        if "Hearing" in groups:
-            groups["Hearing"].layout().addLayout(self.noises_row())
-        layout.addWidget(self.key_box() if config.WINDOWS else self.command_box())
-        layout.addWidget(self.start_box())
-        if config.WINDOWS:
-            layout.addWidget(self.look_box())
-        layout.addStretch()
-        scroll = self.scroll = QScrollArea()
-        scroll.setWidgetResizable(True)
-        scroll.setWidget(inner)
-        outer.addWidget(scroll, 1)
+        close = QPushButton(shared("Close"))  # made first, so that C is its letter
+        titles = {name: shared(title) for name, title in self.TABS}
+        self.tabs = QTabWidget()
+        self.pages = {}      # by tab: what scrolls, on a small screen or with large text
+        for name, _ in self.TABS:
+            self.alt = shared.page()   # a letter need only be the one of its kind in a tab
+            page = QWidget()
+            layout = QVBoxLayout(page)
+            for part in getattr(self, f"{name}_tab")():
+                stretch = 1 if part.property("grows") else 0
+                layout.addWidget(part, stretch)
+            if not any(layout.stretch(n) for n in range(layout.count())):
+                layout.addStretch()
+            scroll = QScrollArea()
+            scroll.setWidgetResizable(True)
+            scroll.setFrameShape(QScrollArea.Shape.NoFrame)
+            scroll.setWidget(page)
+            self.pages[name] = scroll
+            self.tabs.addTab(scroll, titles[name])
+        outer.addWidget(self.tabs, 1)
+        self.tabs.currentChanged.connect(lambda _: self.fit_page())
         close.clicked.connect(self.close)
         explain(close, "Closes this window. Your changes are already saved.")
         row = QHBoxLayout()
@@ -1239,24 +1398,88 @@ class SettingsWindow(Window):
         # The tips are shown for what is tabbed to as well as for what the mouse rests on.
         self.tips = TipsByKeyboard(self)
         self.tips.watch_all()
-        # Wide enough for the longest line, with room for the scroll bar: but never wider
-        # or taller than the screen, where the page then scrolls sideways too.
+        # As big as the biggest tab needs, but never bigger than the screen, where a tab
+        # scrolls instead.
         # The look that was chosen, if it isn't Windows' own: its sizes are other sizes.
         frame = looks.dress(self, look_of(self))
         self.ensurePolished()
+        self.commands.fit()
         margins = outer.contentsMargins()
-        width = (inner.sizeHint().width() + scroll.verticalScrollBar().sizeHint().width()
-                 + 2 * scroll.frameWidth() + margins.left() + margins.right() + 8)
-        width = max(420, width) + frame.width()
-        height = round(640 * grown(self)) + frame.height()
+        # (The boxes and the list that grow need only their least: they take what is left.)
+        wants = [scroll.widget().minimumSizeHint() for scroll in self.pages.values()]
+        width = max(want.width() for want in wants) + margins.left() + margins.right() + 24
+        width = max(round(690 * grown(self)), width) + frame.width()
+        height = (max(want.height() for want in wants) + self.tabs.tabBar().sizeHint().height()
+                  + close.sizeHint().height() + 2 * outer.spacing()
+                  + margins.top() + margins.bottom() + 16)
+        height = max(round(540 * grown(self)), height) + frame.height()
         screen = QApplication.primaryScreen()
         if screen is not None:
             room = screen.availableGeometry()
             width, height = min(width, room.width() - 24), min(height, room.height() - 48)
         self.resize(width, height)
 
-    # The windows that are opened from the speech recognition box: the button's words,
-    # what opens it, and its tip.
+    # ---- the tabs: what is in each, from the top --------------------------------------------
+    def general_tab(self) -> list:
+        if config.WINDOWS:
+            return [self.microphone_box(), self.key_box(), self.start_box(), self.look_box()]
+        return [self.command_box(), self.start_box()]
+
+    def dictation_tab(self) -> list:
+        text = self.box("Text", "no_greeting_comma", "money")
+        text.layout().insertLayout(0, self.sentence_ends_row())
+        noise = self.box("Noise", "speech_only", "aloud")
+        noise.layout().addLayout(self.noises_row())
+        return [text, self.box("Accuracy", "tidy", "hear_again", "left_context"), noise,
+                self.box("Other programs", "other_apps", "vscode_cpp")]
+
+    def commands_tab(self) -> list:
+        note = QLabel("Untick a command to have it typed as words instead.")
+        self.commands = CommandList(self.engine, self.on_tick, self.alt)
+        self.commands.setProperty("grows", True)
+        return [note, self.commands, self.tick("commands_only"), self.tick("choose_numbers")]
+
+    def words_tab(self) -> list:
+        parts = [self.words_box()]
+        if hasattr(self.engine.settings, "set_shortcuts"):
+            parts.append(self.shortcuts_box())
+        for part in parts:
+            part.setProperty("grows", True)
+        return parts
+
+    def model_tab(self) -> list:
+        return [self.model_box(), self.voice_box()]
+
+    def network_tab(self) -> list:
+        return [self.remote_box()]
+
+    def box(self, title: str, *keys: str) -> QGroupBox:
+        """A box of tick boxes, one for each of those settings."""
+        box = QGroupBox(self.alt(title))  # Alt and the letter jumps to it
+        layout = QVBoxLayout(box)
+        for key in keys:
+            layout.addWidget(self.tick(key))
+        return box
+
+    def tick(self, key: str) -> QCheckBox:
+        """The tick box of a setting that isn't something to say."""
+        self.tick_text[key] = tick_words(settings_module.BY_KEY[key].label)
+        tick = self.ticks[key] = QCheckBox(self.tick_text[key][0].replace("&", "&&"))
+        tick.setChecked(self.engine.settings.enabled(key))
+        tick.toggled.connect(lambda on: self.on_tick(key, on))
+        return tick
+
+    def on_tick(self, key: str, on: bool) -> None:
+        self.engine.settings.set(key, on)
+        self.engine.setting_changed(key)
+        self.on_setting(key)
+
+    def show_tab(self, name: str) -> None:
+        if name in self.pages:
+            self.tabs.setCurrentWidget(self.pages[name])
+
+    # The windows that are opened from the speech model tab: the button's words, what opens
+    # it, and its tip. The first two have to do with any model, the rest with one's voice.
     WINDOWS = (
         ("Install or remove models\u2026", "on_show_models",
          "Download speech models, or remove ones you don't use."),
@@ -1275,10 +1498,10 @@ class SettingsWindow(Window):
         """The model that does the recognising: a chooser, and the windows for installing
         models, trying them, and retraining one."""
         alt = self.alt
-        box = QGroupBox("Speech recognition")
+        box = QGroupBox(alt("Model"))
         layout = QVBoxLayout(box)
         row = QHBoxLayout()
-        label = QLabel(alt("Model:"))
+        label = QLabel(alt("In use:"))
         self.models = Chooser()
         label.setBuddy(self.models)
         self.models.setAccessibleName("Model used for dictation")
@@ -1298,23 +1521,31 @@ class SettingsWindow(Window):
         missing.setWordWrap(True)
         fetch = QPushButton(alt("Get Parakeet Unified\u2026"))
         fetch.clicked.connect(self.on_show_models)
-        explain(fetch, "Opens the list of models, where \"Install\" beside Parakeet Unified "
-                       "downloads it (about "
-                       + (models.size_text(models.BY_NAME[RECOMMENDED].megabytes * 1e6)
-                          if RECOMMENDED in models.BY_NAME else "660 MB")
-                       + "). Choose it in the list above when it has arrived.")
+        explain(fetch, "Opens the list of models to download it. Then choose it above.")
         row.addWidget(missing, 1)
         row.addWidget(fetch)
         layout.addWidget(self.suggest)
         self.refill_models()
-        grid = QGridLayout()
-        for at, (words, opens, more) in enumerate(self.WINDOWS):
-            button = QPushButton(alt(words))
+        layout.addLayout(self.buttons_row(self.WINDOWS[:2]))
+        layout.addWidget(self.tick("quick_listening"))
+        layout.addWidget(self.tick("second_opinions"))
+        return box
+
+    def voice_box(self) -> QGroupBox:
+        """The windows for recording one's own voice, and for training a model on it."""
+        box = QGroupBox(self.alt("Your voice"))
+        QVBoxLayout(box).addLayout(self.buttons_row(self.WINDOWS[2:]))
+        return box
+
+    def buttons_row(self, windows: tuple) -> QHBoxLayout:
+        row = QHBoxLayout()
+        for words, opens, more in windows:
+            button = QPushButton(self.alt(words))
             button.clicked.connect(getattr(self, opens))
             explain(button, more)
-            grid.addWidget(button, *divmod(at, 3))
-        layout.addLayout(grid)
-        return box
+            row.addWidget(button)
+        row.addStretch()
+        return row
 
     def on_model(self, index: int) -> None:
         name = self.models.itemData(index)
@@ -1330,6 +1561,7 @@ class SettingsWindow(Window):
                 tick.blockSignals(True)
                 tick.setChecked(self.engine.settings.enabled(key))
                 tick.blockSignals(False)
+        self.commands.refresh()
         self.refill_models()
         if self.models_window is not None:
             self.models_window.refresh()  # which one is "in use", and can't be removed
@@ -1341,7 +1573,7 @@ class SettingsWindow(Window):
         lines = []
         failed = getattr(status, "failed", "")
         if failed:
-            lines.append(f"{failed} \"Install or remove models\", below, has the models.")
+            lines.append(f"{failed} Choose or install one under \"Speech model\".")
         lines += [str(problem) for problem in getattr(status, "problems", ())]
         if self.extension_problem:
             lines.append(self.extension_problem)
@@ -1874,9 +2106,10 @@ class SettingsWindow(Window):
         self.fit_page()
 
     def fit_page(self) -> None:
-        """Widen the window where its page has grown past it, as the look's lists do once
-        they are shown, or for a microphone with a long name: it would scroll sideways."""
-        lacking = self.scroll.widget().minimumSizeHint().width() - self.scroll.viewport().width()
+        """Widen the window where the tab in view has grown past it, as the look's lists do
+        once they are shown, or for a microphone with a long name: it would scroll sideways."""
+        page = self.tabs.currentWidget()
+        lacking = page.widget().minimumSizeHint().width() - page.viewport().width()
         screen = self.screen()
         if lacking > 0 and screen is not None:
             self.resize(min(self.width() + lacking, screen.availableGeometry().width() - 24),
@@ -1892,7 +2125,7 @@ class SettingsWindow(Window):
         self.words = PageText()
         self.words.setPlainText("\n".join(self.engine.settings.words))
         self.words.setTabChangesFocus(True)
-        self.words.setFixedHeight(self.words.fontMetrics().lineSpacing() * 5 + 16)
+        self.words.setMinimumHeight(self.words.fontMetrics().lineSpacing() * 4 + 16)
         self.words.setAccessibleName("My words, one to a line")
         explain(self.words,
                 "Spell each one as you want it typed. A few dozen at most.")
@@ -1913,7 +2146,6 @@ class SettingsWindow(Window):
         text, such as an address. How they are written is settings.py's to say: one to a
         line, and a line that begins with a space carries on the text of the line above."""
         box = QGroupBox(self.alt(self.OWN_GROUP))
-        self.own_groups = {self.OWN_GROUP: box}   # its tick box is put in here: see __init__
         layout = QVBoxLayout(box)
         note = QLabel("Write what you say, an equals sign, then the text to type. Use \"keys:\", "
                       "\"open:\" or \"run:\" to do something instead. Indent a line to continue "
@@ -1934,7 +2166,7 @@ class SettingsWindow(Window):
         self.shortcuts.setPlainText(
             getattr(self.engine.settings, "shortcuts_text", lambda: "")())
         self.shortcuts.setTabChangesFocus(True)
-        self.shortcuts.setFixedHeight(self.shortcuts.fontMetrics().lineSpacing() * 5 + 16)
+        self.shortcuts.setMinimumHeight(self.shortcuts.fontMetrics().lineSpacing() * 5 + 16)
         self.shortcuts.setAccessibleName("My shortcuts and commands, one to a line")
         explain(self.shortcuts,
                 "\"keys:\" presses keys, \"open:\" opens a file, folder or web page, \"run:\" "
@@ -1950,6 +2182,7 @@ class SettingsWindow(Window):
         self.shortcuts_timer.setInterval(700)
         self.shortcuts_timer.timeout.connect(self.save_shortcuts)
         self.shortcuts.textChanged.connect(self.shortcuts_timer.start)
+        layout.addWidget(self.tick("run_programs"))
         return box
 
     def save_shortcuts(self) -> None:
@@ -4125,7 +4358,8 @@ class SpellWindow(QWidget):
         self.word.setMinimumHeight(round(54 * grown(self)))
         self.word.setAccessibleName("The word as spelled so far")
         self.word.setStyleSheet(
-            f"font: bold {points(self, 2.6)}pt monospace; padding: 6px 10px; "
+            f"font-size: {points(self, 2.6)}pt; font-weight: bold; "
+            "font-family: Consolas, monospace; padding: 6px 10px; "
             "border: 1px solid palette(mid);"
             "border-radius: 4px; background: palette(base); color: palette(text);"
         )
@@ -4336,7 +4570,7 @@ class HelpWindow(Window):
         layout.addWidget(self.page, 1)
         row = QHBoxLayout()
         settings = QPushButton(alt("Settings…"))
-        settings.clicked.connect(lambda: self.hub.show_settings())
+        settings.clicked.connect(lambda: self.hub.show_settings("commands"))
         explain(settings, "Opens Settings, where you can turn commands on or off.")
         close.clicked.connect(self.close)
         row.addWidget(settings)
@@ -4354,7 +4588,9 @@ class HelpWindow(Window):
         for item in ITEMS:
             if item.key in options or (item.key in WINDOWS_ONLY and not config.WINDOWS):
                 continue  # a setting, not something to say
-            found.append((item.group, item.key, item.label, help_for(item.key),
+            # (A sign's line has the sign in it, and that is all there is to say of it.)
+            about = "" if item.key.startswith("say:") else help_for(item.key)
+            found.append((item.group, item.key, item.label, about,
                           self.engine.settings.enabled(item.key)))
         # And the person's own, from Settings: what each is said as, and what it does.
         for said, written in (getattr(self.engine.settings, "shortcuts", None) or {}).items():
@@ -4370,7 +4606,7 @@ class HelpWindow(Window):
     def fill(self) -> None:
         """Show those whose words, help or group have every word typed in the box."""
         import html
-        wanted = self.find.text().lower().split()
+        wanted = searched(self.find.text())
         parts, group, self.shown, count = [], None, [], 0
         for heading, key, label, about, on in self.entries():
             if not all(word in f"{heading} {label} {about}".lower() for word in wanted):
@@ -4404,16 +4640,20 @@ class HelpWindow(Window):
         super().hideEvent(event)
 
     def on_find_focus(self, has: bool) -> None:
-        """What is said goes into the Find box while it has the keyboard, so that the list
-        can be narrowed by voice: the engine is told of the box then, and told it is
-        gone the moment it isn't. (As the welcome window does for its box to try in.)"""
-        targets = getattr(self.engine, "targets", None)
-        if targets is None:
-            return
-        if has and self.isVisible():
-            targets.own = self.own
-        elif getattr(targets, "own", None) is self.own:
-            targets.own = None
+        lend_box(self.engine, self.own, has and self.isVisible())
+
+
+def lend_box(engine, own, has: bool) -> None:
+    """What is said goes into a Find box while it has the keyboard, so that a list can be
+    narrowed by voice: the engine is told of the box then, and told it is gone the moment
+    it isn't. (As the welcome window does for its box to try in.)"""
+    targets = getattr(engine, "targets", None)
+    if targets is None:
+        return
+    if has:
+        targets.own = own
+    elif getattr(targets, "own", None) is own:
+        targets.own = None
 
 
 class FindBox(QLineEdit):
@@ -5287,7 +5527,7 @@ class WelcomeWindow(Window):
         self.turn_on.setVisible(off and status.ready and not failed)
         if failed:
             self.say_level("No model", reading.RED,
-                           f"{failed} \"Settings\", below, has \"Install or remove models\".")
+                           f"{failed} Choose or install one in Settings, under \"Speech model\".")
         elif not status.ready:
             self.say_level("Loading…", reading.GREY,
                            "This takes a few seconds.")
@@ -5356,8 +5596,11 @@ class WelcomeWindow(Window):
         # beside a Parakeet. See Downloads.start.)
         first = self.downloads.after == RECOMMENDED
         coming = self.downloads.name == RECOMMENDED or first
+        # One trained on the person's own voice isn't one to be talked out of.
+        own = bool(training.label(config.MODEL_DIR,
+                                  self.engine.settings.model or config.AWAKE_MODEL))
         best = "Parakeet Unified is the recommended model."
-        self.model_box.setVisible(not in_use or self.arrived)
+        self.model_box.setVisible(self.arrived or not in_use and (coming or not own))
         self.model_bar.setVisible(coming)
         self.model_go.setVisible(not in_use)
         self.model_go.setEnabled(True)
@@ -5558,7 +5801,7 @@ class Tray:
         self.show_meter = QAction("Microphone level\u2026")
         self.show_meter.triggered.connect(self.on_show_meter)
         self.show_settings = QAction("Settings\u2026")
-        self.show_settings.triggered.connect(self.on_show_settings)
+        self.show_settings.triggered.connect(lambda: self.on_show_settings())
         self.show_help = QAction("What can I say?")
         self.show_help.triggered.connect(self.on_show_help)
         self.show_welcome = QAction("Getting started")
@@ -5691,7 +5934,9 @@ class Tray:
     def refresh_icon(self) -> None:
         self.tray.setIcon(self.icon_now())
 
-    def on_show_settings(self) -> None:
+    def on_show_settings(self, tab: str = "") -> None:
+        # With no speech model, what is wanted is the tab where one is chosen.
+        self.settings_window.show_tab(tab or ("model" if self.engine.status.failed else ""))
         bring(self.settings_window)
 
     def on_show_about(self) -> None:
@@ -5860,7 +6105,7 @@ class Tray:
                      self.icon_now(), 2500)
         elif name == "failed":
             self.say(APP_NAME, (getattr(status, "failed", "") or "No model could be loaded.")
-                     + " Models are installed from Settings: \"Install or remove models\".",
+                     + " Choose or install one in Settings, under \"Speech model\".",
                      self.failed_icon, 10000)
             self.settings_window.refresh_banner()
         elif name == "model":
@@ -6002,6 +6247,7 @@ class Tray:
             elif name != "samples_window":
                 child.refill = self.settings_window.refill_models
             child.hub = self.hub
+        self.settings_window.tabs.setCurrentIndex(old.tabs.currentIndex())
         self.settings_window.extension_problem = old.extension_problem
         self.settings_window.refresh_banner()
         self.style_menu()
@@ -6089,13 +6335,12 @@ def main() -> int:
     app.setApplicationDisplayName(APP_NAME)
     # LS_WINDOW_ICON=0 leaves the windows with the desktop's default icon, for comparison.
     if os.environ.get("LS_WINDOW_ICON", "1") == "1":
-        app.setWindowIcon(make_icon(State.AWAKE, pixels=128, meter=False))
+        app.setWindowIcon(make_icon(State.AWAKE, meter=False, more=(128, 256)))
         if config.WINDOWS:
-            # The taskbar wants the icon as a file. The installer wrote one; make it if not.
+            # The taskbar and the shortcuts want the icon as a file.
             icon_file = os.path.join(config.INSTALL_DIR, "linux-speaking.ico")
             try:
-                if not os.path.exists(icon_file):
-                    write_app_icon(icon_file)
+                renew_icon_file(icon_file)
                 identity = OwnIdentity(icon_file)  # kept alive by the name
                 app.installEventFilter(identity)
             except Exception as e:

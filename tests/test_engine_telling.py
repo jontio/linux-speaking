@@ -540,9 +540,8 @@ class LoadingAModel(Quiet):
                 mock.patch("dictation.engine.available_models", return_value=[]):
             engine._load("")
         self.assertEqual(engine.status.failed,
-                         'No speech model is installed. Open Settings and press "Install or remove '
-                         'models\u2026", or have another computer do the listening: "Another computer", '
-                         'further down in Settings.')
+                         'No speech model is installed. In Settings, install one under "Speech '
+                         'model", or have another computer do the listening under "Network".')
         self.assertEqual(engine.events, ["failed"])
         self.assertEqual(engine.status.label(), "No speech model")
         self.assertFalse(engine.status.ready)
@@ -695,7 +694,7 @@ class LoadingAModel(Quiet):
             engine.set_remote(False, "office-pc", "k", "", False)
             self.assertFalse(engine.status.ready)
             self.assertIn("No speech model is installed", engine.status.failed)
-            self.assertIn("Another computer", engine.status.failed)
+            self.assertIn('under "Network"', engine.status.failed)
             engine.set_remote(True, "office-pc", "k", "", False)
             self.assertEqual((engine.status.failed, engine.status.ready), ("", True))
 

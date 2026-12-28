@@ -2329,7 +2329,7 @@ class Engine:
         self._typed_sound = None
         if actions.runs_programs(steps) and not self.settings.enabled("run_programs"):
             self.tell(f"\"{brief(text)}\" runs a program, and that is switched off. To allow "
-                      "it, tick \"Let my own commands run programs\" in Settings.", "problem",
+                      "it, tick \"Let my commands run programs\" under \"My words\" in Settings.", "problem",
                       logged="a command that runs a program was said: switched off")
             log(f"own command ({actions.kinds(steps)}): running programs is switched off")
             return
@@ -3568,8 +3568,8 @@ def named(model: str) -> str:
 
 def no_model(error) -> str:
     """Why there is no speech model to recognise with, and what to do, in plain words."""
-    press = ("Open Settings and press \"Install or remove models\u2026\", or have another "
-             "computer do the listening: \"Another computer\", further down in Settings.")
+    press = ("In Settings, install one under \"Speech model\", or have another computer do the "
+             "listening under \"Network\".")
     if isinstance(error, ImportError):
         return (f"A part the recogniser needs is missing ({getattr(error, 'name', '') or error}). "
                 "Run the installer again.")

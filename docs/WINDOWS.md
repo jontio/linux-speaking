@@ -109,7 +109,7 @@ record). If the installer fetched a Python, that is there too (`python`).
 
 ## The first run
 
-A microphone icon appears near the clock. Windows may tuck it behind the little arrow
+A speech bubble appears near the clock. Windows may tuck it behind the little arrow
 there: drag it out onto the taskbar to keep it in view. It is purple while the speech
 models load, then orange with a "z": asleep, and listening only for "wake up".
 
@@ -134,8 +134,8 @@ icon's menu.
 ## Things to know
 
 - **A key that switches dictation between off and awake**, whichever program is in
-  front. A new install has none: choose one in the welcome window, or under Keyboard in
-  Settings, from a short list (the number pad's +, Pause, Scroll Lock, F9, Ctrl+Alt+D,
+  front. A new install has none: choose one in the welcome window, or in the
+  General tab of Settings, from a short list (the number pad's +, Pause, Scroll Lock, F9, Ctrl+Alt+D,
   Ctrl+Alt+Space). While a key is chosen, Windows hands it to Linux Speaking and to
   nothing else: with the number pad's + chosen, that key no longer types a plus, and F9
   no longer does what Word and Outlook use it for. A line under the chooser says what
@@ -143,7 +143,7 @@ icon's menu.
   has the key, Windows won't give it, and Settings says so beside the chooser and at
   its top: choose another. An install from before there was a choice keeps the number
   pad's +, which is what it had, and is not shown the welcome window.
-- **Choose your microphone** in Settings if the level doesn't move when you talk.
+- **Choose your microphone** in the General tab of Settings if the level doesn't move when you talk.
   Windows' default recording device isn't always the one you expect. For a headset
   plugged in while the app is running, press **Refresh** beside the chooser: Windows
   gives a fresh list only while nothing is being recorded, so listening stops for a
@@ -163,7 +163,7 @@ icon's menu.
 - **In Task Manager it is called Python**, because that is the program that runs it.
 - **The app's windows and the tray icon's menu can have the look of Windows 10, Windows 7
   (in two colours) or Windows XP**: the title bar, the window's colour, its buttons, tick
-  boxes and scroll bars. Choose under Appearance, at the foot of Settings, and every
+  boxes and scroll bars. Choose under Appearance, in the General tab of Settings, and every
   window follows. It is drawn by the app itself; only the box for choosing a file stays
   Windows' own.
 - **Other programs' text boxes**, such as a chat box in a web page or Notepad, can be

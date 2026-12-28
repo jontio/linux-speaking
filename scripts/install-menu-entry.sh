@@ -4,7 +4,7 @@ set -euo pipefail
 dir="${1:-$HOME/linux-speaking}"
 target="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
 mkdir -p "$target"
-# The green microphone from the tray, as the menu icon.
+# The green bubble from the tray, as the menu icon.
 icon="$dir/linux-speaking.png"
 (cd "$dir/app" && "$dir/venv/bin/python" -m dictation.tray --write-icon "$icon") 2>/dev/null \
   || icon=audio-input-microphone

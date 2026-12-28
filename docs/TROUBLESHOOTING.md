@@ -15,9 +15,14 @@ For Linux and for Windows. Back to the [README](../README.md).
 
 Five things say what the program is doing:
 
-- **The tray icon.** Purple with dots: loading. Red with a line through it: off, the
-  microphone is closed. Orange with a "z": asleep, listening only for "wake up". Green:
-  awake. Grey with a yellow "!": no speech model could be loaded.
+- **The tray icon**, a speech bubble. In the order of the picture: purple with dots,
+  loading; red with a line across it, off, the microphone is closed; orange with a "z",
+  asleep, listening only for "wake up"; green, awake, with a bar for how loud your voice
+  is, which is red when it is too loud; green with a "C", commands only; grey with a
+  yellow "!", no speech model could be loaded.
+
+  ![The tray icon in each state](images/tray-icons.png)
+
 - **The tray icon's tip.** Rest the mouse on the icon. It says the state, what was last
   heard, which program it is typing into while awake, and anything that is wrong and
   stays wrong, each with what to do about it: a speech model that won't load, a
@@ -45,8 +50,7 @@ Five things say what the program is doing:
   not among them without that setting. The notice comes once a minute at most; the
   icon's tip says "(nothing to type into)" after each phrase that had nowhere to go.
 - **Nothing is typed, though the icon is green.** If the icon has a **C** on it,
-  **Commands only** is ticked in Settings (in the My shortcuts and commands box), and
-  only commands are acted on. Untick it to dictate.
+  **Commands only** is ticked in the Commands tab of Settings, and only commands are acted on. Untick it to dictate.
 - **A command of my own does nothing.** Its words have to be said by themselves, exactly
   as written before the equals sign. Settings lists under the box any line it couldn't
   understand, and why. A line with `run:` needs **Let my commands run programs**
@@ -61,7 +65,7 @@ Five things say what the program is doing:
   another model in Settings.
 - **The icon is grey with a "!", and its tip says "No speech model".** The tip says why,
   and what to do. If no model is installed, or one was cut short, open Settings and
-  press **Install or remove models**. If a part the recogniser needs is missing, run
+  press **Install or remove models** in the Speech model tab. If a part the recogniser needs is missing, run
   the installer again: it puts right Python packages that no longer load. Once a model
   is there, loading is tried again by itself the next time the microphone hears a
   sound.
@@ -180,7 +184,7 @@ Five things say what the program is doing:
 - **Nothing is typed into Notepad, a web page, or the new Outlook.** Those are "other
   programs": tick **Dictate into other programs' text boxes** in Settings. Without it,
   only Word, classic Outlook and Visual Studio Code are typed into.
-- **The level doesn't move when you talk.** Choose your microphone in Settings: Windows'
+- **The level doesn't move when you talk.** Choose your microphone in the General tab of Settings: Windows'
   default recording device isn't always the one you expect. Check Windows' own privacy
   switch as well: in Windows' Settings, under Privacy and security, then Microphone,
   "Let desktop apps access your microphone" must be on. When Windows won't open the
@@ -198,7 +202,8 @@ Five things say what the program is doing:
   removed or replaced. Run the installer again: it sets the install's Python up afresh.
   (If Linux Speaking is already running, the shortcut shows its Settings window.)
 - **The key no longer types what it used to.** The key chosen for switching dictation is
-  handed to Linux Speaking alone. Choose another, or "None", under Keyboard in Settings.
+  handed to Linux Speaking alone. Choose another, or "None", under Keyboard in
+  the General tab of Settings.
 - **The key chosen for switching dictation does nothing.** Another program has that key,
   and Windows wouldn't give it. Settings says so beside the chooser and at its top.
   Choose another key.

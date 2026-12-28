@@ -276,7 +276,7 @@ class SaidAloud(Quiet):
         engine.handle_text("build it", True)
         self.assertEqual(engine._doer.did, [])
         self.assertEqual(engine.notices[0][0], "problem")
-        self.assertIn("Let my own commands run programs", engine.notices[0][1])
+        self.assertIn("Let my commands run programs", engine.notices[0][1])
         engine.settings.states["run_programs"] = True
         engine.handle_text("build it", True)
         self.assertEqual(engine._doer.did, [("run", "make -C ~/project")])

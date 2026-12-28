@@ -250,7 +250,7 @@ off, and switches it off if it is awake. In its place can go `wake`, `sleep`, `o
 `settings`, which shows the Settings window. The key is answered within a third of a
 second.
 
-Settings has the same thing under **Keyboard**: a command that does what `toggle` does,
+The General tab of Settings has the same thing under **Keyboard**: a command that does what `toggle` does,
 written out in full for your install, with a **Copy** button to take it to your
 desktop's shortcut settings.
 

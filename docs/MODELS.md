@@ -32,7 +32,7 @@ Unified:
   window opens by itself only the first time: "Getting started" in the tray icon's menu
   opens it again. A download of the model that was started from the list of models
   instead is not put to use by itself: choose it in Settings when it has arrived.) Or
-- in Settings, under Speech recognition, **Get Parakeet Unified** opens the list of
+- in Settings, in the Speech model tab, **Get Parakeet Unified** opens the list of
   models, where **Install** beside it downloads it. Then choose it as the model used for
   dictation.
 
@@ -142,8 +142,8 @@ press, it will now and then write a word for it, nearly always "yeah", "uh" or "
 So each phrase it writes words for is also put to a voice detector (Silero's, the one
 Whisper already uses), and a phrase with nothing like speech in it is left out, as is one
 of those few words with no clear speech behind it. A real "yeah" is kept. It adds a few
-thousandths of a second to a phrase. **Ignore sounds that aren't speech** in Settings
-switches it off.
+thousandths of a second to a phrase. **Ignore sounds that aren't speech**, in the
+Dictation tab of Settings, switches it off.
 
 How well it does: tried on some 750 recorded noises of things, such as typing, mouse
 clicks, a ticking clock and dripping water, Parakeet Unified wrote words for 77 of them
@@ -162,7 +162,7 @@ more of the 364 commands.
 ## "That was a noise"
 
 Recorded noises are not your noises, though, and a rustle at a laptop's own microphone
-may still get through. Tick **"That was a noise"** under **Hearing** in Settings (it is
+may still get through. Tick **"That was a noise"** in the Commands tab of Settings (it is
 off to begin with), and when one does, say **"that was a noise"**. What was written is
 taken back, and the sound of it is kept in a folder on your computer (`noises`, beside
 the recordings for training), with what it was written as. Nothing is sent anywhere,
@@ -180,7 +180,7 @@ where they are: taking back the last phrase in the program now in front would re
 something you really said. The sound is kept all the same, and a notice says which
 program the words are in, for you to take out there.
 
-Under **Hearing** in Settings a line says how many sounds are kept, with **Open the
+Under **Noise**, in the Dictation tab of Settings, a line says how many sounds are kept, with **Open the
 folder** to look at them (and listen, or delete any you didn't mean to keep) and
 **Delete them** to remove them all, which asks first. In the folder each sound is a
 file named by a count and by when it was marked, such as
@@ -210,7 +210,7 @@ a little more fully.
 
 ## Installing and removing models
 
-**Install or remove models**, under the chooser in Settings, lists the models that can
+**Install or remove models**, in the Speech model tab of Settings, lists the models that can
 be had, from Tiny (78 MB) to Large (3.1 GB), with a button to download or remove each.
 Models come from [Hugging Face](https://huggingface.co); only the download itself goes
 over the internet.
@@ -297,7 +297,7 @@ same, that stands, and where they differ Medium is asked and the two that agree 
 
 ## Second opinions
 
-To dictate that way, tick **Second opinions** in Settings. It is experimental. Each
+To dictate that way, tick **Second opinions** in the Speech model tab of Settings. It is experimental. Each
 phrase is heard by your chosen model first, then by a second, and by a third only if
 those two differ, so most phrases take a little longer and some a good deal longer.
 
@@ -434,8 +434,7 @@ been timed, and is reckoned at three hours or so.
 
 ## The punctuation model
 
-Where Settings has **Full stops at the ends of phrases** set to "where the words show a
-sentence has ended" (see [the commands](COMMANDS.md#at-the-end-of-a-phrase)), a second,
+Where Settings has **Full stops at the ends of phrases** set to **Automatic** (see [the commands](COMMANDS.md#at-the-end-of-a-phrase)), a second,
 much smaller model decides whether a sentence ended where you paused. It is sherpa-onnx's
 English online punctuation and casing model, `sherpa-onnx-online-punct-en-2024-08-06`: a
 CNN-BiLSTM by frankyoujian ([Edge-Punct-Casing](https://github.com/frankyoujian/Edge-Punct-Casing),

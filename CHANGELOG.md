@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+- **Settings is in tabs**: General, Dictation, Commands, My words, Speech model and
+  Network, where it was one long page. The seventy tick boxes for commands and punctuation
+  are one list in the Commands tab, saying what each does, with a box to search it by
+  typing or by voice. "What can I say?" opens that tab from its Settings button, and with
+  no speech model Settings opens at the tab where one is chosen. Nothing that was chosen
+  changes. "Commands only" is beside the list of commands, and the settings that were under
+  Speed, Hearing and Formatting are in the Dictation and Speech model tabs.
+- **The app has an icon of its own**: a speech bubble with a text cursor in it, where it was
+  a white microphone on a green circle. The colours and the marks mean what they did. It is
+  drawn for each size it is shown at, so it is sharp in the tray, and on Windows the
+  shortcuts take the new one after an update.
+- "Getting started" no longer suggests Parakeet Unified to somebody using a model trained
+  on their own voice.
+- The notice about a command that runs a program names its tick box as Settings does, and
+  the letters in the spelling box are all one width on Windows, as they are on Linux.
+- The pictures in the docs are of the windows as they are now.
 - **The app's windows say much less.** The paragraphs at the top of Settings, Models, the
   log and "What can I say?" are gone, and those elsewhere are down to a line. The tips are
   a sentence or two each: what they went into is in the docs. Some settings have shorter

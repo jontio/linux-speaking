@@ -6,8 +6,8 @@ Both computers need Linux Speaking installed, on Linux or on Windows. Back to th
 
 ## Setting it up
 
-1. On the faster computer, open Settings and tick **Let other computers use this one for
-   speech recognition**. It shows an address and a key.
+1. On the faster computer, open the Network tab of Settings and tick **Let other computers
+   use this one for speech recognition**. It shows an address and a key.
 2. On the other one, tick **Use another computer for speech recognition**, type in that
    address and key, and press **Connect**. Choose which of the faster computer's models to
    use, or leave it to pick the same one as here. The address is what the faster
