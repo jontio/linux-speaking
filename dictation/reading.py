@@ -576,12 +576,11 @@ def level_verdict(above: float, peak: float) -> tuple:
 
 # What to do about each verdict, for a window that is only there to try the level.
 ADVICE = {
-    "Too quiet": "Speak up, move closer to the microphone, or turn the microphone up.",
-    "A little quiet": "It can be heard, but a little louder or closer would be heard better.",
+    "Too quiet": "Speak up, move closer, or turn the microphone up.",
+    "A little quiet": "Speak a little louder or move closer.",
     "Good level": "Nothing to change.",
-    "Nearly too loud": "Move back a little, or turn the microphone down a little: a loud "
-                       "word would be distorted.",
-    "Too loud": "Turn the microphone down, or move it further away: the sound is distorted.",
+    "Nearly too loud": "Move back a little, or turn the microphone down.",
+    "Too loud": "The sound is distorted. Move back, or turn the microphone down.",
 }
 
 

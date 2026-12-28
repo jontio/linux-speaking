@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- **The app's windows say much less.** The paragraphs at the top of Settings, Models, the
+  log and "What can I say?" are gone, and those elsewhere are down to a line. The tips are
+  a sentence or two each: what they went into is in the docs. Some settings have shorter
+  names: "Hear a sentence again in one piece when it was said in two" is "Recheck split
+  sentences", "Leave out whispering" is "Ignore whispering", and the full stops "where the
+  words show a sentence has ended" are "Automatic". Nothing that was chosen changes.
+- **A model trained on your voice goes by the name you gave it in the list of models**,
+  where it was listed as the model it was trained from. A model's folder is shown on
+  resting the mouse on it, and one model is called recommended, and one the most accurate.
+- About no longer says the folder of such a model twice, nor cuts off the ends of its lines
+  on a small screen. Settings opens wide enough for its page, whatever the microphones are
+  called. The windows use one kind of quotation mark.
 - **In VS Code, what you say goes into the chat box when the keyboard is there.** With a
   file open and the keyboard in an assistant's panel beside it (Claude's, say), the words
   went into the file: VS Code's extension can't tell that the keyboard has left it. Now the

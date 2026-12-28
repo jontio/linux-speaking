@@ -428,6 +428,16 @@ def network_label(name: str, address: str) -> str:
     return f"{kind}{name}  ({address})"
 
 
+def listed(names: list) -> dict:
+    """{a model's folder: its line in the lists}. One retrained here goes by the name it
+    was given. The folder is added only where two lines would otherwise read the same."""
+    whole = {name: training.label(config.MODEL_DIR, name) or model_label(name)[1]
+             for name in names}
+    brief_ones = [line.split("  (")[0] for line in whole.values()]
+    return {name: short if brief_ones.count(short) == 1 else line
+            for (name, line), short in zip(whole.items(), brief_ones)}
+
+
 def short_name(label: str) -> str:
     """A model's name in a word or two, from its line in the lists: "Medium" from
     "Medium: accurate, slow  (medium.en)"."""
@@ -694,10 +704,8 @@ class VolumeBar(QWidget):
         # screen reader is told what the picture is.
         self.setAccessibleName("Microphone level")
         explain(self,
-                "How loud your voice is. Green is a good level. Grey or blue is too quiet for "
-                "the room: speak up, or move closer to the microphone. Yellow and orange are "
-                "close to the most the microphone can take, and red is past it: move back, or "
-                "turn the microphone down. The words beside the bar say the same.")
+                "How loud your voice is. Green is good, grey or blue is too quiet, and orange or "
+                "red is too loud.")
         self.clear()
         self.steps = QTimer(self)
         self.steps.timeout.connect(self.step)
@@ -825,8 +833,7 @@ class MeterWindow(Window):
         self.advice.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
         self.advice.setFixedHeight(2 * self.advice.fontMetrics().lineSpacing() + 2)
         layout.addWidget(self.advice)
-        note = QLabel("Dictation is off while this window is open, and comes back as it "
-                      "was when you close it.")
+        note = QLabel("Dictation is paused while this window is open.")
         note.setWordWrap(True)
         layout.addWidget(note)
         self.closing = QLabel(self.STAYS)  # that it closes by itself, and when
@@ -926,8 +933,7 @@ class MeterWindow(Window):
             return
         self.closing.setText(
             self.STAYS if left > self.WARN_SECONDS else
-            f"Nothing has been heard for a while. Closing in {int(left) + 1} seconds: "
-            "say something to keep it open.")
+            f"Closing in {int(left) + 1} seconds. Say something to keep it open.")
         if self.failed:
             if now - self.failed >= self.RETRY_SECONDS:
                 self.close_microphone()
@@ -941,9 +947,8 @@ class MeterWindow(Window):
             self.hinted = True
             self.advice.setText(
                 "Nothing heard yet. If the bar doesn't move when you talk, "
-                + ("choose another microphone in Settings, and see that Windows lets "
-                   "desktop apps use the microphone (its Settings, Privacy, Microphone)."
-                   if config.WINDOWS else
+                + ("choose another microphone in Settings, or check that Windows lets desktop "
+                   "apps use it." if config.WINDOWS else
                    "choose the microphone in your desktop's sound settings."))
 
     def work(self, stop, opening: int, microphone: str) -> None:
@@ -1063,10 +1068,7 @@ class KeyChooser(QWidget):
     whichever program is in front. Under it, in words: what the chosen key costs, or
     that Windows wouldn't give it."""
 
-    ABOUT = ("A key that does what a click on the tray icon does, whichever program is in "
-             "front: from asleep or off straight to awake, and from awake to off. Windows "
-             "hands the key to this program alone while it is chosen, so choose one you "
-             "don't otherwise use. None, to begin with.")
+    ABOUT = ("Turns dictation on or off from any program. The key stops doing its usual job.")
 
     def __init__(self, engine: Engine, hub: Hub, alt=lambda text: text):
         super().__init__()
@@ -1074,7 +1076,7 @@ class KeyChooser(QWidget):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         row = QHBoxLayout()
-        label = QLabel(alt("Key that switches dictation on and off:"))
+        label = QLabel(alt("On/off key:"))
         self.keys = Chooser()
         self.keys.addItem("None", "")
         for name in hotkey.KEYS:
@@ -1119,8 +1121,7 @@ class StartTick(QWidget):
         self.tick.setEnabled(False)  # until it has been asked how things stand
         self.tick.clicked.connect(self.on_click)
         explain(self.tick,
-                f"Ticked, {APP_NAME} starts by itself when you sign in to this computer, and "
-                "listens for \"wake up\". Unticked, it runs only when you start it from the "
+                f"Starts {APP_NAME} when you sign in to this computer."
                 + ("Start menu." if config.WINDOWS else "application menu."))
         layout.addWidget(self.tick)
         self.note = QLabel()
@@ -1150,6 +1151,7 @@ class StartTick(QWidget):
 class SettingsWindow(Window):
     """Tick boxes for every voice command and punctuation word. Changes apply at once."""
 
+    FIRST_SPOKEN = "Waking and sleeping"  # the first group of things to say
     OWN_GROUP = "My shortcuts and commands"  # the box, and the group of the tick box in it
 
     def __init__(self, engine: Engine, hub: Hub | None = None):
@@ -1161,14 +1163,6 @@ class SettingsWindow(Window):
         self.extension_problem = ""  # why the Writer extension couldn't be put in, if so
         alt = self.alt = Letters()
         outer = QVBoxLayout(self)
-        note = QLabel(
-            "Changes take effect at once. What is in quotes is something to say: untick "
-            "any you don't want acted on, and it is typed as ordinary words instead. "
-            "\"Wake up\" and \"go to sleep\" are always on. Rest the mouse on anything, "
-            "or tab to it, for more about it."
-        )
-        note.setWordWrap(True)
-        outer.addWidget(note)
         # What is wrong just now, in words, where there is anything: see refresh_banner().
         self.banner_box = QWidget()
         self.banner_box.setObjectName("banner")
@@ -1183,8 +1177,7 @@ class SettingsWindow(Window):
         self.banner.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         self.banner_log = QPushButton(alt("Open the log"))
         self.banner_log.clicked.connect(lambda: self.hub.show_log())
-        explain(self.banner_log, "Shows what the program has written down about what it "
-                                 "is doing, which is where the reasons for a fault are.")
+        explain(self.banner_log, "Shows the program's log.")
         row.addWidget(self.banner, 1)
         row.addWidget(self.banner_log, 0, Qt.AlignmentFlag.AlignTop)
         outer.addWidget(self.banner_box)
@@ -1205,6 +1198,9 @@ class SettingsWindow(Window):
             if item.key in WINDOWS_ONLY and not config.WINDOWS:
                 continue
             if item.group not in groups:
+                if item.group == self.FIRST_SPOKEN:
+                    layout.addWidget(QLabel("Voice commands. Untick one to have it typed as "
+                                            "words instead."))
                 box = QGroupBox(alt(item.group))  # Alt and the letter jumps to the group
                 box.setLayout(QVBoxLayout())
                 layout.addWidget(box)
@@ -1213,11 +1209,7 @@ class SettingsWindow(Window):
                 # Not a tick box any more: a choice of three (see joins.py).
                 groups[item.group].layout().addLayout(self.sentence_ends_row())
                 continue
-            label = item.label
-            if item.key == "other_apps" and config.WINDOWS:
-                label = ("Dictate into other programs' text boxes, such as a chat box  "
-                         "(typed in as keystrokes)")
-            self.tick_text[item.key] = tick_words(label)
+            self.tick_text[item.key] = tick_words(item.label)
             tick = QCheckBox(self.tick_text[item.key][0].replace("&", "&&"))
             tick.setChecked(engine.settings.enabled(item.key))
             tick.toggled.connect(lambda on, key=item.key: (
@@ -1232,13 +1224,12 @@ class SettingsWindow(Window):
         if config.WINDOWS:
             layout.addWidget(self.look_box())
         layout.addStretch()
-        scroll = QScrollArea()
+        scroll = self.scroll = QScrollArea()
         scroll.setWidgetResizable(True)
         scroll.setWidget(inner)
         outer.addWidget(scroll, 1)
         close.clicked.connect(self.close)
-        explain(close, "Closes this window; so does the Escape key. Nothing needs saving: "
-                       "each change is kept as you make it.")
+        explain(close, "Closes this window. Your changes are already saved.")
         row = QHBoxLayout()
         row.addStretch()
         row.addWidget(close)
@@ -1265,40 +1256,19 @@ class SettingsWindow(Window):
         self.resize(width, height)
 
     # The windows that are opened from the speech recognition box: the button's words,
-    # what opens it, what is said beside it, and more for when the mouse rests on it.
+    # what opens it, and its tip.
     WINDOWS = (
         ("Install or remove models\u2026", "on_show_models",
-         "Download another model from the internet, or remove one you don't use.",
-         "Opens the list of models: which are installed, how big each is, and buttons to "
-         "install or remove them. A download goes on if the window is closed, and can be "
-         "paused. What is installed appears in the list above."),
+         "Download speech models, or remove ones you don't use."),
         ("Test the models on my voice\u2026", "on_show_voice_test",
-         "Read a passage aloud once, and see how many words each model gets wrong and how "
-         "long it takes.",
-         "Opens the voice test. You read a short passage once; each model you tick then "
-         "hears that one recording, cut into phrases as dictation would cut it. It shows "
-         "the words each got wrong, those it got right without being sure, and how long a "
-         "phrase took. Dictation is off while you record."),
+         "Read a passage once and compare how many words each model gets wrong."),
         ("Read aloud for training\u2026", "on_show_reading",
-         "Record yourself reading sentences. They are what a model is retrained on.",
-         "Opens the reading window. One sentence is shown at a time; read it and it moves "
-         "on by itself. Each is kept as a sound file with its words, on this computer. "
-         "About half an hour's reading comes with it, and you can add a text of your own. "
-         "Dictation is off while it is open."),
+         "Record sentences to train a model on."),
         ("Record dictation samples\u2026", "on_show_samples",
-         "Dictate as you naturally would, then put the text right: the program learns from it "
-         "where full stops and commas go when you pause.",
-         "Opens the samples window. Dictate an email or a message into its box as you "
-         "normally would, pausing where you would. Then correct the text in the box to what "
-         "you meant, and press Keep. The sound of each phrase is kept with what was written "
-         "for it and what you meant, on this computer only. Make up what you say there."),
+         "Save corrected dictation, to find the full stop setting that suits you best."),
         ("Train on my voice\u2026", "on_show_training",
-         "Retrain a model on those recordings, so that it knows your voice. Experimental: "
-         f"about an hour, and {training.MEMORY_GB} GB of memory.",
-         "Opens the training window: the folder of recordings, the model to start from and "
-         "a name for the result. The work runs by itself and can be stopped and carried "
-         "on. The first time, the window offers to install the training tools (about "
-         f"{training.TOOLS_GB:g} GB). The new model then appears in the list above."),
+         "Train a model on your recordings. Experimental: takes about an hour and "
+         f"{training.MEMORY_GB} GB of memory."),
     )
 
     def model_box(self) -> QGroupBox:
@@ -1308,29 +1278,23 @@ class SettingsWindow(Window):
         box = QGroupBox("Speech recognition")
         layout = QVBoxLayout(box)
         row = QHBoxLayout()
-        label = QLabel(alt("Model used for dictation:"))
+        label = QLabel(alt("Model:"))
         self.models = Chooser()
         label.setBuddy(self.models)
         self.models.setAccessibleName("Model used for dictation")
         self.models_window = self.voice_window = self.read_window = self.train_window = None
         self.models.activated.connect(self.on_model)
         explain(self.models,
-                "The model that turns what you say into words while dictation is awake. "
-                "Only those that are installed are listed. Open the list with the space "
-                "bar or an arrow key, and choose with Enter.")
+                "The speech model for dictation and for hearing \"wake up\". Only installed "
+                "models are listed.")
         row.addWidget(label)
         row.addWidget(self.models, 1)
         layout.addLayout(row)
-        note = QLabel("Parakeet Unified is the best of the models so far, and the one to "
-                      "use. A change of model takes a few seconds to load. The model chosen "
-                      "here does all the listening, \"wake up\" included.")
-        note.setWordWrap(True)
-        layout.addWidget(note)
         # Said only while the recommended model isn't here to be chosen.
         self.suggest = QWidget()
         row = QHBoxLayout(self.suggest)
         row.setContentsMargins(0, 0, 0, 0)
-        missing = QLabel("Parakeet Unified isn't installed on this computer yet.")
+        missing = QLabel("Parakeet Unified, which is recommended, isn't installed.")
         missing.setWordWrap(True)
         fetch = QPushButton(alt("Get Parakeet Unified\u2026"))
         fetch.clicked.connect(self.on_show_models)
@@ -1344,17 +1308,11 @@ class SettingsWindow(Window):
         layout.addWidget(self.suggest)
         self.refill_models()
         grid = QGridLayout()
-        grid.setColumnStretch(1, 1)
-        grid.setHorizontalSpacing(12)
-        for at, (words, opens, beside, more) in enumerate(self.WINDOWS):
+        for at, (words, opens, more) in enumerate(self.WINDOWS):
             button = QPushButton(alt(words))
             button.clicked.connect(getattr(self, opens))
             explain(button, more)
-            said = QLabel(beside)
-            said.setWordWrap(True)
-            said.setToolTip(tip(more))
-            grid.addWidget(button, at, 0)
-            grid.addWidget(said, at, 1)
+            grid.addWidget(button, *divmod(at, 3))
         layout.addLayout(grid)
         return box
 
@@ -1388,9 +1346,8 @@ class SettingsWindow(Window):
         if self.extension_problem:
             lines.append(self.extension_problem)
         elif getattr(status, "update_waiting", False):
-            lines.append("The Writer extension is waiting to be put in. Save your work, "
-                         "close LibreOffice for a few seconds, then open it again. Until "
-                         "then, dictation into Writer may not work as these settings say.")
+            lines.append("The Writer extension isn't installed yet. Save your work and close "
+                         "LibreOffice for a few seconds.")
         key = self.hub.hotkey_problem()
         if key:
             lines.append(key)
@@ -1404,27 +1361,18 @@ class SettingsWindow(Window):
         row = QHBoxLayout()
         self.noises_note = QLabel()
         self.noises_note.setWordWrap(True)
-        about = ("Say \"that was a noise\" straight after a rustle or a click has been written "
-                 "as words. The words are taken back, and that one sound is kept in a folder on "
-                 "this computer, each with a line in list.txt saying what it was written as, how "
-                 "long it was, and how sure the model was. Nothing is sent anywhere. The "
-                 "last 300 are kept. They are there so that what tells your noises from your "
-                 "speech can be worked out from your own noises, not from recordings of other "
-                 "people's. Sounds left out without being marked are not kept: the log only "
-                 "says that one was, and why.")
-        explain(self.noises_note, about)
+        explain(self.noises_note, "Sounds marked with \"that was a noise\". The last 300 are "
+                                  "kept, on this computer only.")
         self.noises_open = QPushButton("Open the folder")
         self.noises_open.setAccessibleName("Open the folder of sounds marked as noises")
         self.noises_open.clicked.connect(self.on_noises_open)
         explain(self.noises_open,
-                "Shows the folder: a sound file for each noise you marked, and list.txt. You can "
-                "listen to any of them, or delete any you didn't mean to keep.", about)
+                "Opens the folder of saved noises.")
         self.noises_clear = QPushButton("Delete them")
         self.noises_clear.setAccessibleName("Delete the sounds marked as noises")
         self.noises_clear.clicked.connect(self.on_noises_clear)
         explain(self.noises_clear,
-                "Removes every sound you marked as a noise, and the list. Nothing else is "
-                "touched. It asks first.")
+                "Deletes all the saved noises.")
         row.addWidget(self.noises_note, 1)
         row.addWidget(self.noises_open)
         row.addWidget(self.noises_clear)
@@ -1435,10 +1383,9 @@ class SettingsWindow(Window):
         count, size = speech.noises_kept(config.NOISE_DIR)
         if count:
             self.noises_note.setText(
-                f"Sounds you marked with \"that was a noise\": {count}, "
-                f"{models.size_text(size)}, kept on this computer.")
+                f"{count} noise{'s' if count != 1 else ''} saved, {models.size_text(size)}")
         else:
-            self.noises_note.setText("No sounds marked with \"that was a noise\" are kept.")
+            self.noises_note.setText("No noises saved.")
         self.noises_open.setEnabled(bool(count))
         self.noises_clear.setEnabled(bool(count))
 
@@ -1447,8 +1394,8 @@ class SettingsWindow(Window):
 
     def on_noises_clear(self) -> None:
         count, _ = speech.noises_kept(config.NOISE_DIR)
-        if count and ask(self, f"Delete the {count} sound{'s' if count != 1 else ''} you marked "
-                               "as noises, and the list of them?", careful=True):
+        if count and ask(self, f"Delete {count} saved noise{'s' if count != 1 else ''}?",
+                         careful=True):
             speech.forget_noises(config.NOISE_DIR)
         self.refresh_noises()
 
@@ -1466,9 +1413,8 @@ class SettingsWindow(Window):
         differ too much in how a program may take a key for the app to take one itself."""
         box = QGroupBox(self.alt("Keyboard"))
         layout = QVBoxLayout(box)
-        note = QLabel("To switch dictation with a key, give this command a key of your own "
-                      "in your desktop's shortcut settings. It does what a click on the "
-                      "icon does: awake if it was asleep or off, off if it was awake.")
+        note = QLabel("To use a key, assign this command to it in your desktop's shortcut "
+                      "settings.")
         note.setWordWrap(True)
         layout.addWidget(note)
         app = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -1478,12 +1424,12 @@ class SettingsWindow(Window):
         command.setCursorPosition(0)
         command.setAccessibleName("The command that switches dictation")
         explain(command,
-                "The command to bind to a key. In place of \"toggle\" it also takes \"wake\", "
-                "\"sleep\", \"off\" and \"settings\".")
+                "Turns dictation on or off. In place of \"toggle\" you can use \"wake\", "
+                "\"sleep\", \"off\" or \"settings\".")
         copy = QPushButton("Copy")
         copy.setAccessibleName("Copy the command that switches dictation")
         copy.clicked.connect(lambda: QApplication.clipboard().setText(command.text()))
-        explain(copy, "Copies the command, to paste into the desktop's shortcut settings.")
+        explain(copy, "Copies the command.")
         row = QHBoxLayout()
         row.addWidget(command, 1)
         row.addWidget(copy)
@@ -1503,7 +1449,7 @@ class SettingsWindow(Window):
         (Windows)."""
         box = QGroupBox(self.alt("Appearance"))
         row = QHBoxLayout(box)
-        label = QLabel("The look of the app's windows and the tray icon's menu:")
+        label = QLabel("Window style:")
         chooser = Chooser()
         label.setBuddy(chooser)
         chooser.setAccessibleName("The look of the app's windows and the tray icon's menu")
@@ -1512,8 +1458,7 @@ class SettingsWindow(Window):
         chooser.setCurrentIndex(max(0, chooser.findData(self.engine.settings.look)))
         chooser.activated.connect(lambda index: self.on_look(chooser.itemData(index)))
         explain(chooser,
-                "How this app's own windows and its tray menu are drawn: the title bar, buttons, "
-                "tick boxes and scroll bars. Every window is made again in the look you pick.")
+                "How this program's windows and tray menu look.")
         row.addWidget(label)
         row.addWidget(chooser)
         row.addStretch()
@@ -1529,8 +1474,9 @@ class SettingsWindow(Window):
         current = self.engine.settings.model or config.AWAKE_MODEL
         found = available_models(config.MODEL_DIR)
         self.models.clear()
-        for name, label in found:
+        for name, label in listed([name for name, _ in found]).items():
             self.models.addItem(label, name)
+            self.models.setItemData(self.models.count() - 1, name, Qt.ItemDataRole.ToolTipRole)
         at = self.models.findData(current)
         if at >= 0:
             self.models.setCurrentIndex(at)
@@ -1539,7 +1485,7 @@ class SettingsWindow(Window):
         if hasattr(self, "remote_wake"):
             self.fit_wake_there()         # with the first model here, or the last one gone
 
-    IDLE = "  (no effect at present)"  # added to the line of a tick box that is greyed
+    IDLE = "  (not available now)"  # added to the line of a tick box that is greyed
 
     def fit_ticks(self) -> None:
         """Grey the tick boxes that would do nothing with the model in use, and say why,
@@ -1559,12 +1505,8 @@ class SettingsWindow(Window):
             tick.setText(words.replace("&", "&&") + (self.IDLE if why else ""))
             tick.setStyleSheet(f"QCheckBox {{ color: {grey}; }}" if why else "")
             about = help_for(key)
-            if key == "other_apps":
-                about += (" Notepad and its like are handed the words whole; elsewhere they are "
-                          "typed in as keystrokes." if config.WINDOWS else
-                          " It uses the desktop's accessibility interface, the one screen "
-                          "readers use, and switches that on for your session; unticking "
-                          "switches it off again.")
+            if key == "other_apps" and not config.WINDOWS:
+                about += " Switches on the desktop's accessibility service for your session."
             # Why it does nothing as things stand, where that is so, and then what it is for.
             explain(tick, why, moved, about)
         tips = getattr(self, "tips", None)
@@ -1616,11 +1558,6 @@ class SettingsWindow(Window):
         alt = self.alt
         box = QGroupBox("Another computer")
         layout = QVBoxLayout(box)
-        note = QLabel("A faster computer on your network can do the recognising. On that "
-                      "computer tick \"Let other computers use this one\". Here tick \"Use "
-                      "another computer\" and enter the address and key it shows.")
-        note.setWordWrap(True)
-        layout.addWidget(note)
         chosen = self.engine.settings.remote
         self.remote_on = QCheckBox(alt("Use another computer for speech recognition"))
         self.remote_on.setChecked(chosen["on"])
@@ -1628,10 +1565,10 @@ class SettingsWindow(Window):
         form = QGridLayout()
         form.setContentsMargins(22, 0, 0, 0)
         self.remote_address = QLineEdit(chosen["address"])
-        self.remote_address.setPlaceholderText("its name or address on the network")
+        self.remote_address.setPlaceholderText("name or address, from that computer's Settings")
         self.remote_key = QLineEdit(chosen["key"])
         self.remote_key.setEchoMode(QLineEdit.EchoMode.PasswordEchoOnEdit)
-        self.remote_key.setPlaceholderText("the key shown on that computer")
+        self.remote_key.setPlaceholderText("key, from that computer's Settings")
         self.remote_model = Chooser()
         self.fill_remote_models([])
         self.remote_sound = Chooser()
@@ -1660,32 +1597,22 @@ class SettingsWindow(Window):
         layout.addWidget(self.remote_note)
         self.remote_note.setVisible(False)  # shown when it has something to say
         explain(self.remote_on,
-                "Each phrase is sent to the other computer to be recognised, and the words come "
-                "back. If it can't be reached, this computer does the work itself and tries the "
-                "other again after a short while.",
-                "With the sound go the last words before the cursor, your own words from the "
-                "box above and, in a C or C++ file, the names in it, to help the model. All "
-                "of it is encrypted on the way, and each computer makes sure of the other by "
-                "the key before anything is sent.")
+                "Lets a faster computer on your network do the recognition. If it can't be "
+                "reached, this one takes over.",
+                "Your speech is sent encrypted, with the text just before the cursor, your word "
+                "list and, in C and C++ files, names from the file.")
         explain(self.remote_address,
-                "The other computer's name or address on your network, as it shows it once "
-                "\"Let other computers use this one\" is ticked there. Add :port if it isn't "
-                "the usual one.")
+                "Shown in the other computer's Settings once sharing is on. Add :port if it "
+                "isn't the usual one.")
         explain(self.remote_key,
-                "The key the other computer shows. It is never sent: each computer proves to "
-                "the other that it holds it.")
+                "Shown in the other computer's Settings. The key itself is never sent.")
         explain(self.remote_model,
-                "Which of the other computer's models to use. Press Connect to see what it has.")
+                "Press Connect to list the models on the other computer.")
         explain(self.remote_sound,
-                "How the sound is packed for the journey to the other computer.",
-                "FLAC halves it, and what arrives is exactly what was heard. Opus makes it "
-                "about a tenth of the size, for a slow connection or one you pay for by the "
-                "megabyte: a little of the sound is lost, which the recogniser rarely notices. "
-                "Raw sends it as it is.",
-                "If the other computer has an earlier Linux Speaking that can't unpack it, "
-                "the sound is sent raw.")
+                "FLAC loses nothing. Opus loses a little, and suits a slow or metered "
+                "connection.")
         explain(connect,
-                "Saves the address and the key, and asks the other computer whether it answers.")
+                "Saves these details and tests the connection.")
         self.fit_wake_there()
         self.remote_bridge = RemoteBridge()
         self.remote_bridge.checked.connect(self.on_remote_checked)
@@ -1706,20 +1633,18 @@ class SettingsWindow(Window):
         self.share_note = QLabel()
         self.share_note.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         explain(self.share_on,
-                "Other computers that are given this one's address and key can send it phrases "
-                "to recognise. It answers on a port of its own (47614 unless set otherwise), "
-                "which this computer's firewall has to let through.")
+                "Lets computers with this address and key use this one's speech model. What "
+                "they send is encrypted. Your firewall has to allow port 47614, or the one you "
+                "set.")
         self.share_copy = QPushButton("Copy key")
         explain(self.share_copy,
-                "Copies the key, to paste into Settings on the other computer.")
+                "Copies the key.")
         self.share_copy.clicked.connect(
             lambda: QApplication.clipboard().setText(self.engine.settings.share["key"]))
         self.share_new_key = QPushButton("New key\u2026")
         explain(self.share_new_key,
-                "Makes a new key in place of this one, for when the key has been given to "
-                "somebody who is no longer to use this computer, or may have been seen.",
-                "From then on nobody is answered with the old key. Each computer that is "
-                "still to use this one has to be given the new key, in its Settings.")
+                "Replaces the key. Computers with the old one can't connect until you give "
+                "them the new one.")
         self.share_new_key.clicked.connect(self.new_share_key)
         # Which network it can be reached over: every one this computer is on, or one of
         # them by name. It is filled, and shown or not, by refresh_sharing.
@@ -1728,12 +1653,8 @@ class SettingsWindow(Window):
         self.share_where_label.setBuddy(self.share_where)
         self.share_where.setAccessibleName("Which network other computers can reach this one over")
         explain(self.share_where,
-                "Which network other computers can reach this one over.",
-                "To begin with, every network this computer is on. Choose one of them, such as "
-                "your home network or a VPN, and it answers there alone: from any other the "
-                "port can't so much as be found. If this computer isn't on that network (a VPN "
-                "that is switched off), nobody is answered until it is again.",
-                "Either way everything sent is encrypted, and nobody is answered without the key.")
+                "The network other computers connect over. Choose one, such as a VPN, and "
+                "connections from the others are refused.")
         self.share_where.activated.connect(self.apply_sharing)
         reach = QHBoxLayout()
         reach.setContentsMargins(22, 0, 0, 0)
@@ -1747,9 +1668,9 @@ class SettingsWindow(Window):
         self.refresh_sharing()
         return box
 
-    SENTENCE_ENDS = (("said", "Only where I say \u201cfull stop\u201d"),
-                     ("words", "Where the words show a sentence has ended"),
-                     ("pause", "At every pause, as the recogniser writes them"))
+    SENTENCE_ENDS = (("said", "Only when I say \"full stop\""),
+                     ("words", "Automatic"),
+                     ("pause", "At every pause"))
 
     def sentence_ends_row(self):
         """The choice of where full stops go at the ends of phrases (see joins.py)."""
@@ -1763,18 +1684,8 @@ class SettingsWindow(Window):
         label.setBuddy(chooser)
         chooser.setAccessibleName("Full stops at the ends of phrases")
         explain(chooser,
-                "A recogniser ends nearly every phrase with a full stop, and a phrase ends "
-                "wherever you pause: in the middle of a sentence too.",
-                "Only where I say \u201cfull stop\u201d: the recogniser's stop is left off, and "
-                "sentences end where you say so.",
-                "Where the words show a sentence has ended: the stop is held back until you "
-                "say the next words, which show whether the sentence went on. Then it goes in, "
-                "or a comma, or nothing, and the next word gets a capital only after a full "
-                "stop. The last sentence gets its stop when you say \u201cnew line\u201d or "
-                "\u201cnew paragraph\u201d, or put dictation to sleep. Say \u201cfull stop\u201d to "
-                "end one yourself at any time.",
-                "At every pause: the recogniser's stop is kept; expect a stray full stop where "
-                "you paused part way through a sentence.")
+                "Automatic waits for your next words, then adds a full stop, a comma or "
+                "nothing.")
         chooser.activated.connect(lambda _: self.engine.set_sentence_ends(chooser.currentData()))
         self.sentence_ends = chooser
         row.addWidget(label)
@@ -1802,18 +1713,14 @@ class SettingsWindow(Window):
         grey = looks.greyed(look_of(self)) or self.palette().color(
             QPalette.ColorGroup.Disabled, QPalette.ColorRole.WindowText).name()
         self.remote_wake.setText(self.WAKE_THERE.replace("&", "&&")
-                                 + ("  (it has to: no speech model is on this computer)"
+                                 + ("  (required: no speech model on this computer)"
                                     if forced else ""))
         self.remote_wake.setStyleSheet(f"QCheckBox {{ color: {grey}; }}" if forced else "")
         explain(self.remote_wake,
-                "This computer has no speech model of its own, so the other one has to listen "
-                "for \"wake up\" as well: the short sounds heard while dictation is asleep are "
-                "sent there, and this can't be unticked. Install a model here (\"Install or "
-                "remove models\") and it can be: it is then unticked to begin with."
+                "This computer has no speech model of its own, so this can't be turned off."
                 if forced else "",
-                "Unticked, \"wake up\" is listened for on this computer, and nothing is sent "
-                "while dictation is asleep. Ticked, the short sounds heard while asleep are sent "
-                "too, which wakes it sooner on a slow computer.")
+                "Sends short sounds to the other computer while dictation is asleep. It can "
+                "wake sooner on a slow computer.")
 
     def on_wake_there(self, *_) -> None:
         if getattr(self, "wake_forced", False):
@@ -1888,9 +1795,8 @@ class SettingsWindow(Window):
     def new_share_key(self, *_) -> None:
         """Change the key, once the person has said they mean it: it can't be taken back,
         and every computer that uses this one is shut out until it has the new key."""
-        if not ask(self, "Make a new key?\n\nNobody will be answered with the old key any "
-                         "more. Each computer that is still to use this one will have to be "
-                         "given the new key, in its Settings, before it can again.",
+        if not ask(self, "Make a new key?\n\nComputers with the old key can't connect until you "
+                         "give them the new one.",
                    careful=True):
             return
         self.engine.new_share_key()
@@ -1927,7 +1833,7 @@ class SettingsWindow(Window):
         elif self.engine.share_problem:
             self.share_note.setText(
                 f"Not working yet: {self.engine.share_problem}"
-                + (". It is looked for again every half minute."
+                + (". Checking again every 30 seconds."
                    if "isn't on the network" in self.engine.share_problem else ""))
         else:
             port = "" if config.SHARE_PORT == config.DEFAULT_SHARE_PORT else f":{config.SHARE_PORT}"
@@ -1942,9 +1848,8 @@ class SettingsWindow(Window):
         # Where the address was said when the program was started there is no choice of
         # network to show, and its absence would be a puzzle: so it is said why.
         explain(self.share_note,
-                "This computer answers on this one address because LS_SHARE_ADDRESS was set "
-                "where the program is started. Take that away and start it again, and the "
-                "choice of network, \"Reachable from\", appears here."
+                "Set by LS_SHARE_ADDRESS. Remove that and restart to choose a network under "
+                "\"Reachable from\"."
                 if on and config.SHARE_ADDRESS else "")
 
     def showEvent(self, event) -> None:
@@ -1966,16 +1871,22 @@ class SettingsWindow(Window):
         if self.engine.settings.remote["on"]:
             self.check_remote()
         super().showEvent(event)
+        self.fit_page()
+
+    def fit_page(self) -> None:
+        """Widen the window where its page has grown past it, as the look's lists do once
+        they are shown, or for a microphone with a long name: it would scroll sideways."""
+        lacking = self.scroll.widget().minimumSizeHint().width() - self.scroll.viewport().width()
+        screen = self.screen()
+        if lacking > 0 and screen is not None:
+            self.resize(min(self.width() + lacking, screen.availableGeometry().width() - 24),
+                        self.height())
 
     def words_box(self) -> QGroupBox:
         """A list of the person's own names and terms."""
         box = QGroupBox(self.alt("My words"))
         layout = QVBoxLayout(box)
-        note = QLabel("Names, unusual words and part numbers that get misheard, one to a "
-                      "line, spelled the way you want them typed. They are used where they "
-                      "fit: a name after \"Cheers,\" but still the ordinary word in an ordinary "
-                      "sentence. A part number such as vLR5340 is put in wherever its letters "
-                      "and figures were heard. Keep the list short.")
+        note = QLabel("Names and unusual words that get misheard, one to a line.")
         note.setWordWrap(True)
         layout.addWidget(note)
         self.words = PageText()
@@ -1984,9 +1895,7 @@ class SettingsWindow(Window):
         self.words.setFixedHeight(self.words.fontMetrics().lineSpacing() * 5 + 16)
         self.words.setAccessibleName("My words, one to a line")
         explain(self.words,
-                "One name or word to a line, spelled as you want it typed. Whisper is told to "
-                "expect them; Parakeet finds them by their sound. They are saved a moment after "
-                "you stop typing. A few dozen at most.")
+                "Spell each one as you want it typed. A few dozen at most.")
         layout.addWidget(self.words)
         self.words_timer = QTimer(self)  # saved a moment after the typing stops
         self.words_timer.setSingleShot(True)
@@ -2006,12 +1915,9 @@ class SettingsWindow(Window):
         box = QGroupBox(self.alt(self.OWN_GROUP))
         self.own_groups = {self.OWN_GROUP: box}   # its tick box is put in here: see __init__
         layout = QVBoxLayout(box)
-        note = QLabel("A few words of your own, said by themselves, that type a longer text "
-                      "or do something. Write one to a line: what you say, an equals sign, "
-                      "then the text to type, or \"keys:\", \"open:\" or \"run:\" and what "
-                      "to press, open or run.\nA line that begins with a space carries on "
-                      "the one above: another line of its text, or a further step. For "
-                      "example:")
+        note = QLabel("Write what you say, an equals sign, then the text to type. Use \"keys:\", "
+                      "\"open:\" or \"run:\" to do something instead. Indent a line to continue "
+                      "the one above.")
         note.setWordWrap(True)
         layout.addWidget(note)
         example = QLabel("my address = 12 High Street\n    Dunedin 9016\n"
@@ -2019,7 +1925,7 @@ class SettingsWindow(Window):
                          "new tab = keys: ctrl+t\n"
                          "my notes = open: ~/notes.txt\n"
                          "build it = run: make -C ~/project")
-        example.setStyleSheet("font-family: monospace; padding-left: 16px;")
+        example.setStyleSheet("font-family: Consolas, monospace; padding-left: 16px;")
         example.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         layout.addWidget(example)
         self.shortcuts = PageText()
@@ -2031,16 +1937,9 @@ class SettingsWindow(Window):
         self.shortcuts.setFixedHeight(self.shortcuts.fontMetrics().lineSpacing() * 5 + 16)
         self.shortcuts.setAccessibleName("My shortcuts and commands, one to a line")
         explain(self.shortcuts,
-                "One to a line: what you say, an equals sign, what is typed. Or, in place of "
-                "a text, something to do: \"keys: ctrl+shift+t\" presses keys (several, one "
-                "after another: \"keys: ctrl+k ctrl+s\"); \"open:\" opens a file, a folder "
-                "or a web page; \"run:\" starts a program, once the tick box below allows "
-                "it; \"type:\" types a text; \"wait: 2\" waits two seconds. A line that "
-                "begins with a space carries on the one above: another line of its text, or "
-                "a further step. \"ask first\" as the first step waits for you to say "
-                "\"yes\". Empty lines, and lines that begin with #, are passed over. The "
-                "words have to be said by themselves, as a phrase of their own. They work "
-                "with \"Commands only\" ticked, too. Saved a moment after you stop typing.")
+                "\"keys:\" presses keys, \"open:\" opens a file, folder or web page, \"run:\" "
+                "starts a program and \"wait: 2\" waits two seconds. Begin with \"ask first\" to "
+                "be asked to say \"yes\". Lines that begin with # are ignored.")
         layout.addWidget(self.shortcuts)
         self.shortcuts_note = QLabel()  # the lines that couldn't be understood
         self.shortcuts_note.setWordWrap(True)
@@ -2064,9 +1963,8 @@ class SettingsWindow(Window):
             print(f"the shortcuts could not be saved: {e}", flush=True)
         count = len(unclear)
         self.shortcuts_note.setText(
-            (f"{count} line{'s' if count != 1 else ''} couldn't be understood, and "
-             f"{'were' if count != 1 else 'was'} left out. Each needs what you say, an "
-             "equals sign, and what is typed:\n" + "\n".join(str(line) for line in unclear))
+            (f"{count} line{'s' if count != 1 else ''} couldn't be understood. Write what you "
+             "say, an equals sign, then the text:\n" + "\n".join(str(line) for line in unclear))
             if unclear else "")
         self.shortcuts_note.setVisible(bool(unclear))
 
@@ -2086,17 +1984,15 @@ class SettingsWindow(Window):
         self.microphones.activated.connect(
             lambda index: self.engine.set_microphone(self.microphones.itemData(index)))
         explain(self.microphones,
-                "The microphone that dictation listens to. Windows' own choice isn't always the "
-                "one you expect. Listening starts again on the one you pick. For a microphone "
-                "plugged in since this program started, press \"Look again\".")
+                "The microphone used for dictation. To test it, open \"Microphone level\" from "
+                "the tray icon's menu.")
         row = QHBoxLayout()
         row.addWidget(self.microphones, 1)
-        self.microphones_again = QPushButton("Look again")
+        self.microphones_again = QPushButton("Refresh")
+        self.microphones_again.setAccessibleName("Refresh the list of microphones")
         self.microphones_again.clicked.connect(lambda: self.refill_microphones(letting_go=True))
         explain(self.microphones_again,
-                "Reads the list of microphones from Windows again, for one plugged in since "
-                "this program started. Windows only gives a fresh list while nothing is "
-                "being recorded, so listening stops for a moment while it is read.")
+                "Looks for microphones plugged in since the program started.")
         row.addWidget(self.microphones_again)
         layout.addLayout(row)
         self.microphones_note = QLabel()
@@ -2109,7 +2005,7 @@ class SettingsWindow(Window):
         """List the microphones Windows has, with the chosen one chosen. Windows gives a
         fresh list only while nothing is being recorded: `letting_go` has the engine close
         its microphone for the moment that takes, which is only done when it is asked
-        for ("Look again"), not every time this window opens."""
+        for ("Refresh"), not every time this window opens."""
         again = getattr(self.engine, "microphones", None) if letting_go else None
         try:
             names = again() if callable(again) else audio.microphones(fresh=fresh)
@@ -2127,12 +2023,9 @@ class SettingsWindow(Window):
             self.microphones.addItem(f"{chosen}  (not connected now)", chosen)
         self.microphones.setCurrentIndex(max(0, self.microphones.findData(chosen)))
         self.microphones_note.setText(
-            "Open \"Microphone level\" from the tray icon's menu and talk: the bar should "
-            "move. If it doesn't, try another microphone here: the bar follows."
-            if names else
-            "Windows lists no microphone. Plug one in, and see that Windows lets desktop "
-            "apps use the microphone (its Settings, Privacy, Microphone). Then close this "
-            "window and open it again.")
+            "" if names else "No microphone found. Plug one in, check that Windows lets desktop "
+                             "apps use the microphone, then press Refresh.")
+        self.microphones_note.setVisible(not names)
 
 
 class RemoteBridge(QObject):
@@ -2186,8 +2079,8 @@ class Downloads(QObject):
             if problem:
                 return problem
             self.after = name
-            self.announce(f"{short_name(model_label(helper.name)[1])} is fetched first: "
-                          f"{short_name(model_label(name)[1])} needs it beside it.", "info")
+            self.announce(f"Downloading {short_name(model_label(helper.name)[1])} first, which "
+                          f"{short_name(model_label(name)[1])} needs.", "info")
             name, known = helper.name, helper
 
         def tell(done, total):  # a few times a second is plenty for the windows
@@ -2273,14 +2166,6 @@ class ModelsWindow(Window):
         self.setWindowTitle("Models")
         alt = Letters()
         layout = QVBoxLayout(self)
-        note = QLabel("Parakeet Unified is the best of the models so far, and the one to "
-                      "use. Of the others, the bigger make fewer mistakes but take longer "
-                      "after each phrase. Models are downloaded from huggingface.co and "
-                      "kept on this computer. The Parakeet models are of a different kind "
-                      "from the rest, which are all Whisper: quicker, English only, and "
-                      "they can't be shown the text before the cursor.")
-        note.setWordWrap(True)
-        layout.addWidget(note)
         # The list scrolls: there are more models than a small screen has room for.
         inner = QWidget()
         self.grid = QGridLayout(inner)
@@ -2309,13 +2194,13 @@ class ModelsWindow(Window):
         # Wide enough for the longest name on one line, where the screen is: on a
         # narrower one the names wrap, and the buttons stay in view.
         metrics, gap = self.fontMetrics(), self.grid.horizontalSpacing()
-        names = max((metrics.horizontalAdvance(model_label(name)[1]) for name in self.rows),
-                    default=200)
+        names = max((metrics.horizontalAdvance(line)
+                     for line in listed(list(self.rows)).values()), default=200)
         buttons = close.sizeHint().width() * 2 + 40
         width = (names + metrics.horizontalAdvance("1000 MB") + self.grid.columnMinimumWidth(2)
                  + buttons + 4 * gap + scroll.verticalScrollBar().sizeHint().width() + 56)
         row_height = close.sizeHint().height() + max(4, self.grid.verticalSpacing())
-        height = len(self.rows) * row_height + note.heightForWidth(width - 40) + 150
+        height = len(self.rows) * row_height + 150
         screen = QApplication.primaryScreen()
         if screen is not None:
             room = screen.availableGeometry()
@@ -2334,9 +2219,9 @@ class ModelsWindow(Window):
     def in_use(self, name: str) -> str:
         """Why a model can't be removed, or "" if it can."""
         if name == (self.engine.settings.model or config.AWAKE_MODEL):
-            return "in use for dictation"
+            return "in use"
         if name == config.WAKE_MODEL:
-            return "kept for the spelling box, beside a Parakeet model"
+            return "used for spelling"
         return ""
 
     def build(self, names: list) -> None:
@@ -2350,7 +2235,8 @@ class ModelsWindow(Window):
                 widget.deleteLater()
         self.rows, self.status = {}, {}
         for at, name in enumerate(names):
-            label, size, status = QLabel(model_label(name)[1]), QLabel(), QLabel()
+            label, size, status = QLabel(), QLabel(), QLabel()
+            label.setToolTip(name)   # its folder
             label.setWordWrap(True)  # on a narrow screen: wrapped, not cut or scrolled away
             label.setMinimumWidth(self.fontMetrics().horizontalAdvance("Distil medium: quicker "))
             status.setWordWrap(True)
@@ -2373,18 +2259,19 @@ class ModelsWindow(Window):
         if names != list(self.rows):
             self.build(names)
         fetching = self.downloads.name
+        lines = listed(names)
         for name in names:
             label, size, status, button, second = self.rows[name]
             known = models.BY_NAME.get(name)
             installed = models.is_installed(config.MODEL_DIR, name)
             part = models.part_size(config.MODEL_DIR, name)
             path = os.path.join(config.MODEL_DIR, name)
-            label.setText(model_label(name)[1])
+            label.setText(lines[name])
             size.setText(models.size_text(models.folder_size(path) if installed
                                           else known.megabytes * 1e6 if known else 0))
             discard = False
             if name == self.downloads.after:
-                status.setText("Waiting: Small is fetched first, which it needs beside it")
+                status.setText("Waiting for Small, which it needs")
                 does, enabled = "Install", False
             elif name == fetching:
                 if self.downloads.pausing():
@@ -2410,7 +2297,7 @@ class ModelsWindow(Window):
                 does, enabled = ("Carry on" if part else "Install"), not fetching and not needs
                 discard = bool(part)
             self.does[name] = does
-            short = short_name(model_label(name)[1])
+            short = short_name(lines[name])
             button.setText(does)
             button.setEnabled(enabled)
             # Thirteen buttons that all say "Install" are told apart, by a screen reader
@@ -2420,7 +2307,8 @@ class ModelsWindow(Window):
             second.setEnabled(not fetching)
             second.setAccessibleName(f"Discard what was downloaded of {short}")
         self.space.setText(
-            f"Free disk space: {models.size_text(models.free_space(config.MODEL_DIR))}")
+            f"Free disk space: {models.size_text(models.free_space(config.MODEL_DIR))}. "
+            "Models are downloaded from huggingface.co.")
 
     def on_button(self, name: str) -> None:
         """A row's first button: what it does is what it says just now."""
@@ -2545,12 +2433,8 @@ class VoiceTestWindow(Window):
         # at the same time.
         page = QWidget()
         inner = QVBoxLayout(page)
-        note = QLabel("Read the text below aloud, the way you dictate, with a short pause "
-                      "after each sentence. Say the punctuation or leave it out, as you "
-                      "like: it isn't counted either way. The second half is full of words "
-                      "that are easily taken for others, which is where models differ. "
-                      "Dictation is switched off while you record. The recording ends by "
-                      "itself a few seconds after you finish reading.")
+        note = QLabel("Read this aloud as you normally dictate. Recording stops by itself when "
+                      "you finish.")
         note.setWordWrap(True)
         inner.addWidget(note)
         # A page that wraps, and scrolls only if it must, at a large size of text or on a
@@ -2576,9 +2460,7 @@ class VoiceTestWindow(Window):
         # 2. Which models. The list has the whole tab, so all of them can be seen.
         page = QWidget()
         inner = QVBoxLayout(page)
-        note = QLabel("Every model ticked here hears that one recording, one after the "
-                      "other. The more that are ticked, the longer the test takes. The "
-                      "space bar ticks and unticks the row that has the keyboard.")
+        note = QLabel("Tick the models to test. More models take longer.")
         note.setWordWrap(True)
         inner.addWidget(note)
         self.choices = QListWidget()
@@ -2597,8 +2479,7 @@ class VoiceTestWindow(Window):
         self.ticked_note = QLabel()
         row.addWidget(self.ticked_note, 1)
         inner.addLayout(row)
-        self.both = QCheckBox(alt("Try Whisper both ways, with \"quicker recognition\" and "
-                                  "without  (takes a good deal longer)"))
+        self.both = QCheckBox(alt("Test Whisper with and without quicker recognition  (slower)"))
         self.both.clicked.connect(self.list_candidates)
         inner.addWidget(self.both)
         self.tabs.addTab(page, "2. What to try")
@@ -2611,10 +2492,8 @@ class VoiceTestWindow(Window):
         self.table.setHorizontalHeaderLabels(
             ["Model", "Words wrong", "Near misses", "Time for a phrase"])
         self.table.horizontalHeaderItem(2).setToolTip(
-            "Words it got right, but was less than 90% sure of: the ones that could as "
-            "easily have come out wrong. Compare them between forms of the same "
-            "model, not between different ones: each measures its own sureness in "
-            "its own way.")
+            "Words it got right but was less than 90% sure of. Only compare versions of the same "
+            "model.")
         self.table.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
         self.table.verticalHeader().setVisible(False)
         self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
@@ -2636,7 +2515,7 @@ class VoiceTestWindow(Window):
         self.slips.setReadOnly(True)
         self.slips.setTabChangesFocus(True)
         self.slips.setAccessibleName("The words the chosen model got wrong")
-        self.slips.setPlaceholderText("Choose a row to see the words it got wrong.")
+        self.slips.setPlaceholderText("Select a model to see its mistakes.")
         inner.addWidget(self.slips, 1)
         self.tabs.addTab(page, "3. Results")
 
@@ -2683,7 +2562,7 @@ class VoiceTestWindow(Window):
             seconds = 0 if self.samples is None else len(self.samples) // config.RATE
             self.recorded_note.setText(
                 f"Recording kept: {seconds // 60} min {seconds % 60} s." if seconds
-                else "The text has changed since you recorded, so it needs reading again."
+                else "The text has changed. Please record it again."
                 if voicetest.recording_is_old() else "Nothing recorded yet.")
         if not self.running:
             # Why the test can't be run yet, if it can't; else how the last one ended.
@@ -2762,8 +2641,7 @@ class VoiceTestWindow(Window):
         self.recording = True
         self.given_up = False
         self.engine.hold()
-        self.recorded_note.setText("Recording\u2026 read the text, then press \"Stop "
-                                   "recording\", or just stop: it ends by itself.")
+        self.recorded_note.setText("Recording… stops by itself when you finish.")
         self.refresh()
         threading.Thread(target=self.record_work, daemon=True).start()
 
@@ -3041,14 +2919,10 @@ class ReadWindow(Window):
     IDLE_SECONDS = 60  # with nothing read or pressed for this long, it pauses by itself
     ASTRAY_TIMES = 2   # after this many readings that didn't match, keeping it as read is offered
 
-    MORE = ("It moves on by itself when it has heard you reach the end of the sentence. The "
-            "space bar moves on at once, or passes over a sentence you haven't read. If you "
-            "stumble, start the sentence again: A does that too. Backspace goes back one. "
-            "P pauses for a rest: your place is kept, today and for another day, and the "
-            "microphone is closed while you rest.\n\nEach sentence's sound is kept on this "
-            "computer beside its text, as material for retraining a model to your voice. "
-            "Nothing goes to the cloud. {heard} With nothing read for a minute it pauses by "
-            "itself.")
+    MORE = ("Space bar: next sentence, or skip this one\nA: start the sentence again\n"
+            "Backspace: go back one\nP: pause\n\n"
+            "Your place is kept if you stop. It pauses after a minute of silence.\n\n"
+            "Recordings are kept on this computer.{heard}")
 
     def __init__(self, engine: Engine):
         super().__init__()
@@ -3089,9 +2963,8 @@ class ReadWindow(Window):
         close = QPushButton(alt("Close"))
         layout = QVBoxLayout(self)
         row = QHBoxLayout()
-        note = QLabel("Read each sentence aloud, the way you dictate, and it moves on by "
-                      "itself. Pause for a rest whenever you like: your place is kept. "
-                      "Dictation is switched off while you read.")
+        note = QLabel("Read each sentence aloud as you normally dictate. It moves on when you "
+                      "finish.")
         note.setWordWrap(True)
         more = QPushButton(alt("How it works"))
         more.clicked.connect(self.on_more)
@@ -3121,8 +2994,6 @@ class ReadWindow(Window):
         self.by_itself = QCheckBox(alt("Move on by itself"))
         self.by_itself.setChecked(True)
         explain(self.by_itself,
-                "At each pause, the model you dictate with hears the sentence so far. When "
-                "it has heard it to the end, the sound is kept and the next sentence comes up. "
                 "Unticked, each sentence waits for Next or the space bar.")
         self.by_itself.toggled.connect(self.on_by_itself)
         row.addWidget(self.by_itself)
@@ -3156,9 +3027,9 @@ class ReadWindow(Window):
         row = QHBoxLayout()
         self.next = QPushButton("Next  (space bar)")
         self.next.clicked.connect(self.on_next)
-        self.again = QPushButton("Start this one again  (A)")
+        self.again = QPushButton("Restart  (A)")
         self.again.clicked.connect(self.on_again)
-        self.back = QPushButton("Go back one  (backspace)")
+        self.back = QPushButton("Back  (backspace)")
         self.back.clicked.connect(self.on_back)
         self.go = QPushButton()  # starts, pauses and carries on
         self.go.clicked.connect(self.on_go)
@@ -3232,10 +3103,9 @@ class ReadWindow(Window):
         # Each sentence is heard by whatever does the recognising, to tell when the end
         # has been reached: so with another computer set to do that, it hears them too.
         elsewhere = self.engine.settings.remote
-        heard = ("As another computer of yours does your recognising, each sentence is sent "
-                 "to it to be heard, encrypted, and is not kept there."
-                 if elsewhere.get("on") and elsewhere.get("address") else
-                 "It is all done on this computer.")
+        heard = (" Each sentence is also sent, encrypted, to the other computer that does your "
+                 "recognition. It isn't kept there."
+                 if elsewhere.get("on") and elsewhere.get("address") else "")
         tell(self, self.MORE.format(heard=heard), "information")
         self.setFocus()  # the keys are the reader's again
 
@@ -3247,8 +3117,7 @@ class ReadWindow(Window):
         except Exception:
             problem = ""
         self.memory.setText(
-            f"A word before you read: {problem} You can read now all the same, and train "
-            "when there is room, or on another computer." if problem else "")
+            f"{problem} You can still read now and train later." if problem else "")
         self.memory.setVisible(bool(problem))
 
     # ---- what there is to read -------------------------------------------------------------
@@ -3297,15 +3166,14 @@ class ReadWindow(Window):
                 tell(self, f"That file could not be read: {e.strerror or e}")
             else:
                 if not found:
-                    tell(self, "No sentences that can be read for training were found in "
-                               "that file. It needs to be plain text, in whole sentences.")
+                    tell(self, "No usable sentences found. The file needs to be plain text, in "
+                               "whole sentences.")
                 else:
                     self.kept.set_rounds(self.NAMES[self.OWN], 1)  # a new text: its first reading
                     plural = "s" if len(found) != 1 else ""
                     tell(self, f"{len(found)} sentence{plural} can be read."
-                         + (f" {left_out} were left out: any with figures or unusual marks "
-                            "in them, which a model may write another way, and any that "
-                            "are very short or very long." if left_out else ""), "information")
+                         + (f" {left_out} were left out: too short, too long, or with figures "
+                            "or symbols in them." if left_out else ""), "information")
         self.source.setCurrentIndex(self.OWN if reading.own_text()[0] else self.BUILT_IN)
         self.fill()
         self.refresh()
@@ -3358,9 +3226,9 @@ class ReadWindow(Window):
         plural = "s" if self.count != 1 else ""
         now = sum(1 for _, was_kept in self.passed if was_kept)
         self.totals.setText(
-            f"Kept so far: {self.count} sentence{plural}, {reading.time_text(self.seconds)}"
-            + (f" ({now} this sitting)" if self.reading or self.paused else "")
-            + f".  {left} of {self.there_are} still to read here.")
+            f"Kept: {self.count} sentence{plural}, {reading.time_text(self.seconds)}"
+            + (f" ({now} this time)" if self.reading or self.paused else "")
+            + f".  {left} of {self.there_are} left to read.")
 
     def on_by_itself(self, on: bool) -> None:
         self.auto = on
@@ -3476,8 +3344,8 @@ class ReadWindow(Window):
         elif (self.auto and self.current and not self.hinted and not self.offered
               and now - self.shown > reading.long_enough(self.current)):
             self.hinted = True
-            self.said.setText("Still listening for the end of this sentence. If you have "
-                              "read it, press the space bar to keep it and move on.")
+            self.said.setText("Still listening. Press the space bar if you have finished the "
+                              "sentence.")
 
     def on_ended(self, problem: str) -> None:
         """The thread at the microphone has closed it. Dictation comes back as it was: but
@@ -3576,8 +3444,8 @@ class ReadWindow(Window):
         if epoch != self.epoch or not (self.reading and self.listening and self.current):
             return  # that was of a sentence since ended or started again
         if heard is None:
-            self.said.setText("The model couldn't check that. Press the space bar when "
-                              "you have read the sentence.")
+            self.said.setText("That couldn't be checked. Press the space bar when you have read "
+                              "the sentence.")
             return
         outcome = reading.verdict(self.current, heard)
         if outcome == reading.DONE:
@@ -3590,17 +3458,15 @@ class ReadWindow(Window):
             self.astray += 1
             if self.astray < self.ASTRAY_TIMES:
                 self.order("again")
-                self.said.setText("That didn't sound like this sentence, so it wasn't kept. "
-                                  "Read it again, or press the space bar to pass over it.")
+                self.said.setText("That didn't match. Read it again, or press the space bar to "
+                                  "skip it.")
             else:
                 # The model is what training is to put right: somebody whose speech it
                 # takes wrongly would be sent round this sentence for ever. So this
                 # reading is held, not thrown away, and the space bar keeps it.
                 self.offered = True
-                self.said.setText("That didn't sound like this sentence to the model "
-                                  "either. If you read it as it is written, press the space "
-                                  "bar to keep it as you read it. To read it once more, "
-                                  "press A first.")
+                self.said.setText("Still no match. If you read it as written, press the space "
+                                  "bar to keep it. To try again, press A.")
 
     def on_ready(self) -> None:
         if not self.reading or self.pausing:
@@ -3659,11 +3525,10 @@ class ReadWindow(Window):
         if take.samples is None:
             self.passed.append((text, False))
             self.said.setText(
-                "The last one went on too long to be one sentence, so it wasn't kept."
+                "Not kept: too long for one sentence."
                 if take.problem == reading.TOO_LONG else
-                "The last one was begun before the microphone was listening, so it wasn't "
-                "kept. It will come round again." if take.problem == reading.MISSED_START else
-                "Nothing was heard for the last one, so it wasn't kept.")
+                "Not kept: the microphone wasn't ready. It will come round again." if take.problem == reading.MISSED_START else
+                "Not kept: nothing was heard.")
         else:
             try:
                 self.kept.keep(take.samples, text)
@@ -3712,11 +3577,8 @@ class TrainWindow(Window):
         close = QPushButton(alt("Close"))
         layout = QVBoxLayout(self)
         note = QLabel(
-            "Retrains a model on the sentences you have read aloud, so that it knows your "
-            "voice. Experimental. It takes about an hour and a good deal of memory, and it "
-            "runs by itself: you can close this window, and dictation goes on working, a "
-            "little slower. The new model then appears among the models under the name you "
-            "give it. One sentence in six is kept out of the training, to test the result on.")
+            "Trains a model on the sentences you have read aloud. Experimental. Takes about an "
+            "hour, and you can close this window while it runs.")
         note.setWordWrap(True)
         layout.addWidget(note)
         # Said when the window opens, in words, and not first at "Start": whether there
@@ -3786,8 +3648,7 @@ class TrainWindow(Window):
         self.clear.clicked.connect(self.on_clear)
         self.open_log = QPushButton(alt("Open the log"))
         self.open_log.clicked.connect(self.on_open_log)
-        explain(self.open_log, "Opens what the training, or the installing of its tools, "
-                               "wrote down as it went: where the reason is, if it failed.")
+        explain(self.open_log, "Opens the training log.")
         self.held = []
         close.clicked.connect(self.close)
         row.addWidget(self.go)
@@ -3833,7 +3694,7 @@ class TrainWindow(Window):
             problem = ""
         running = self.job is not None and self.job.running()
         self.memory.setText("" if running or not problem else
-                            f"{problem} A run started now would most likely stop for want of it.")
+                            f"{problem} Training would probably stop partway.")
         self.memory.setVisible(bool(self.memory.text()))
 
     def hideEvent(self, event) -> None:
@@ -3892,24 +3753,20 @@ class TrainWindow(Window):
         if fetching == "installing":
             self.headline.setText("Installing the training tools\u2026")
             self.detail.setText((self.install.last_line() or "Starting.")
-                                + "\nIt goes on if this window is closed.")
+                                + "\nYou can close this window.")
             self.go.setText("Installing\u2026")
         elif fetching == "failed":
             self.headline.setText("The training tools could not be installed.")
-            self.detail.setText(f"{self.install.last_line()}\n\"Open the log\" shows the rest.")
+            self.detail.setText(f"{self.install.last_line()}\nOpen the log for details.")
             self.go.setText("Try the install again")
         elif fetching == "stopped":
             self.headline.setText("Installing the training tools was stopped.")
-            self.detail.setText("What had arrived is kept, in the tools' folder beside the "
-                                "app: installing again carries on from it, and removing "
-                                "that folder removes it.")
+            self.detail.setText("What was downloaded is kept. Install again to carry on.")
             self.go.setText("Carry on installing the training tools")
         else:
-            self.headline.setText("The training tools are not installed on this computer.")
+            self.headline.setText("The training tools aren't installed.")
             self.detail.setText(
-                "They are a Python of their own with PyTorch and NeMo, about "
-                f"{training.TOOLS_GB:g} GB, kept in a folder beside the app: removing that "
-                "folder removes them. A run then wants about "
+                f"A {training.TOOLS_GB:g} GB download. Training then needs about "
                 f"{training.MEMORY_GB} GB of free memory.")
             self.go.setText(f"Install the training tools  ({training.TOOLS_GB:g} GB)")
         return True
@@ -3938,9 +3795,8 @@ class TrainWindow(Window):
             self.downloads.pause()
         elif self.install.state() == "installing":
             stop = self.install_stopper()
-            if stop is not None and ask(self, "Stop installing the training tools? What has "
-                                              "arrived so far is kept, and installing "
-                                              "again carries on from it."):
+            if stop is not None and ask(self, "Stop installing the training tools? You can carry "
+                                              "on later."):
                 try:
                     stop()
                 except Exception as e:
@@ -3952,11 +3808,9 @@ class TrainWindow(Window):
         memory = training.memory_problem()
         if problem:
             tell(self, problem)
-        elif ask(self, f"This downloads about {training.TOOLS_GB:g} GB from the internet and "
-                       "may take a quarter of an hour or more. It can go on while you do "
-                       "other things. "
-                       + (f"A word first: {memory} " if memory else "")
-                       + "Install the training tools?"):
+        elif ask(self, f"Install the training tools? This downloads about {training.TOOLS_GB:g} GB "
+                       "and may take 15 minutes or more. You can keep working meanwhile."
+                       + (f"\n\n{memory}" if memory else "")):
             try:
                 self.install.start()
             except OSError as e:
@@ -4001,10 +3855,8 @@ class TrainWindow(Window):
         self.clear.setText(f"Clear stopped runs ({models.size_text(size)})")
         if not active and not problem and not models.kind(config.MODEL_DIR, training.CUTTER):
             # Said before a run, not after it: without this model a run does little good.
-            detail = ("Parakeet v2 is not installed. It is what finds where each word of a "
-                      "sentence is, so that single words can be learned from too, and it is "
-                      "those that teach a model your voice. \"Start training\" offers to "
-                      "download it first.")
+            detail = ("Training works much better with Parakeet v2 installed. \"Start "
+                      "training\" offers to download it.")
         if state == "failed":
             # Most often it is memory, and the trainer is ended by the system without a
             # word: say what to try, whatever else was or wasn't said.
@@ -4058,20 +3910,18 @@ class TrainWindow(Window):
         carry_on = state in ("stopped", "failed") and said.get("data") == self.folder
         made = training.model_folder(base, name)
         if not carry_on and made == (self.engine.settings.model or config.AWAKE_MODEL):
-            tell(self, f"\u201c{name}\u201d is the model in use for dictation. Give the "
-                       "new model another name, or choose another model for dictation first.")
+            tell(self, f"\"{name}\" is in use for dictation. Choose another name, or change the "
+                       "model for dictation first.")
             return
         if not carry_on and models.kind(config.MODEL_DIR, made) \
-                and not ask(self, f"There is already a model called \u201c{name}\u201d. Train "
-                                  "it afresh, and put the new one in its place?", careful=True):
+                and not ask(self, f"There is already a model called \"{name}\". Train a new one "
+                                  "to replace it?", careful=True):
             return
         cutter = models.BY_NAME.get(training.CUTTER)
         if (not models.kind(config.MODEL_DIR, training.CUTTER) and cutter is not None
-                and ask(self, "Parakeet v2 is not installed. It is what finds where each word "
-                              "of a sentence is, so that single words can be learned from "
-                              "too: and it is those that teach a model your voice. Download "
-                              f"it first ({models.size_text(cutter.megabytes * 1e6)})? "
-                              "Without it, only the sentences are learned from.")):
+                and ask(self, "Training works much better with Parakeet v2, which isn't "
+                              "installed. Download it first "
+                              f"({models.size_text(cutter.megabytes * 1e6)})?")):
             self.fetch_cutter(carry_on)
             return
         self.start_run(carry_on)
@@ -4128,12 +3978,12 @@ class TrainWindow(Window):
         self.halt.setVisible(True)
         self.halt.setText("Stop the download")
         self.halt.setEnabled(not self.downloads.pausing())
-        self.headline.setText("Downloading Parakeet v2, which finds where each word is\u2026")
+        self.headline.setText("Downloading Parakeet v2…")
         done, total = self.downloads.done, self.downloads.total
         self.detail.setText(
             "Stopping\u2026" if self.downloads.pausing() else
-            f"{models.size_text(done)} of {models.size_text(total)}. The training starts "
-            "when it has arrived. It goes on if this window is closed." if total else "Starting.")
+            f"{models.size_text(done)} of {models.size_text(total)}. Training starts "
+            "when it finishes. You can close this window." if total else "Starting.")
         self.bar.setRange(0, 1000)
         self.bar.setValue(round(1000 * done / total) if total else 0)
         return True
@@ -4143,10 +3993,8 @@ class TrainWindow(Window):
         size = models.size_text(sum(size for _, size in self.held))
         names = ", ".join(sorted({job.status().get("name") or os.path.basename(job.folder)
                                   for job, _ in self.held}))
-        if not ask(self, f"A run that was stopped keeps the model as far as it had got, so "
-                         f"that it can be carried on. Those kept now ({names}) take {size}. "
-                         "Remove them? They can't be carried on after that. Finished models "
-                         "and your recordings are not touched.", careful=True):
+        if not ask(self, f"Remove the stopped runs ({names}, {size})? You won't be able to carry "
+                         "them on. Finished models and your recordings are kept.", careful=True):
             return
         for job, _ in self.held:
             job.discard()
@@ -4192,8 +4040,7 @@ class AboutWindow(Window):
         close.clicked.connect(self.close)
         log = QPushButton(alt("Open the log"))
         log.clicked.connect(lambda: self.hub.show_log())
-        explain(log, "Shows what the program has written down about what it is doing: the "
-                     "place to look, and to copy from, when something isn't working.")
+        explain(log, "Shows the program's log.")
         row = QHBoxLayout()
         row.addWidget(log)
         row.addStretch()
@@ -4208,7 +4055,10 @@ class AboutWindow(Window):
         # out for the width in use and size the window to fit.
         width = roomy(self, 520, 400)[0]
         self.body.setMinimumSize(width, self.body.heightForWidth(width) + 8)
-        self.adjustSize()
+        self.layout().activate()
+        # (Not adjustSize(), which stops at two thirds of the screen: on a small one that
+        # cut off the ends of the lines.)
+        self.resize(self.sizeHint())
         super().showEvent(event)
 
     @staticmethod
@@ -4216,7 +4066,7 @@ class AboutWindow(Window):
         """A model by the name it goes by in the choosers, with its folder's name after
         it where that says more: "Parakeet Unified (parakeet-unified-en-0.6b)"."""
         try:
-            given = training.label(config.MODEL_DIR, model) or short_name(model_label(model)[1])
+            given = short_name(training.label(config.MODEL_DIR, model) or model_label(model)[1])
         except Exception:
             given = ""
         return f"{given}  ({model})" if given and given != model else model
@@ -4225,54 +4075,30 @@ class AboutWindow(Window):
         model = self.engine.settings.model or config.AWAKE_MODEL
         status = self.engine.status
         # Where the words will go is only known while awake, when it is looked for.
-        target = (status.target or "nothing in front right now"
-                  if status.awake and getattr(status, "target_known", True)
-                  else "looked for when dictation is awake")
+        target = (f"<b>Typing into:</b> {status.target or 'nothing in front right now'}<br>"
+                  if status.awake and getattr(status, "target_known", True) else "")
         chosen = self.engine.settings.remote
-        # Never the cloud, however it is set: that is said first, and holds either way.
-        # Then how it is set now. (It can't say "nothing is sent anywhere" outright any
-        # more: another computer of the person's own can be given the recognising.)
         if chosen["on"] and chosen["address"]:
-            when = ("what you say while awake, and short sounds while asleep,"
-                    if wake_there(chosen, config.MODEL_DIR)[0] else "what you say while awake")
-            where = ("<b>Nothing you say goes to the cloud</b>, or to anybody else: there is "
-                     "no account and no service behind this program. As it is set now, "
-                     f"{when} is sent to the computer of yours that you chose in Settings "
-                     f"({chosen['address']}) to be recognised, with the last words before "
-                     "the cursor, your own words and, in a C or C++ file, its names. It is "
-                     "encrypted on the way, and goes nowhere else.")
+            asleep = (" Short sounds are sent while it is asleep too."
+                      if wake_there(chosen, config.MODEL_DIR)[0] else "")
+            where = (f"What you say is sent, encrypted, to your computer at {chosen['address']}, "
+                     "with the text just before the cursor, your word list and, in C and C++ files, "
+                     f"names from the file.{asleep} No account, no cloud.")
         else:
-            where = ("<b>Nothing you say goes to the cloud</b>, or to anybody: there is no "
-                     "account and no service behind this program. As it is set now, "
-                     "everything is done on this computer. (In Settings you can have "
-                     "another computer of your own do the recognising, over an encrypted "
-                     "link.)")
-        where += (" The internet is used only to fetch what you ask for: a speech model, "
-                  "or the tools for training one.")
-        if config.WINDOWS:
-            what, programs = "Voice dictation.", ("Microsoft Word, messages in classic Outlook "
-                                                  "and Visual Studio Code")
-        else:
-            what, programs = "Voice dictation for Linux.", ("LibreOffice Writer, Thunderbird "
-                                                            "messages, Kate, KWrite and Visual "
-                                                            "Studio Code")
+            where = "Runs on this computer. No account, no cloud."
+        where += " Goes online only to download models and training tools."
+        programs = ("Microsoft Word, classic Outlook and Visual Studio Code" if config.WINDOWS else
+                    "LibreOffice Writer, Thunderbird, Kate, KWrite and Visual Studio Code")
         return (
-            f"<p>{what} Say <b>wake up</b> and talk; say <b>go to sleep</b> "
-            "to stop. Your words are fitted to the text around the cursor, and commands "
-            "such as <b>scratch that</b>, <b>select</b> and <b>spell that</b> edit by voice.</p>"
-            f"<p>Works in {programs}, and in other programs' text boxes if that is ticked "
-            "in Settings.</p>"
+            f"<p>Voice dictation for {programs}, and for other programs' text boxes.</p>"
             f"<p>{where}</p>"
-            f"<p><b>Model:</b> {self.known_as(model)}<br>"
-            f"<b>Typing into:</b> {target}<br>"
+            f"<p><b>Model:</b> {self.known_as(model)}<br>{target}"
             f"<b>Installed in:</b> {config.INSTALL_DIR}<br>"
             f"<b>Settings file:</b> {self.engine.settings.path or 'not saved'}</p>"
-            "<p>By Jonti Olds. Speech recognition is NVIDIA's Parakeet, run by sherpa-onnx, "
-            "or OpenAI's Whisper, run by faster-whisper and CTranslate2, whichever model "
-            "you choose. Telling speech from other sounds is helped by Silero's voice "
-            "detector. The windows and tray icon use Qt.</p>"
-            f"<p>Free software under the GNU General Public License, version 3 or later. "
-            f"It comes with no warranty.<br><a href=\"{HOMEPAGE}\">{HOMEPAGE}</a></p>"
+            "<p>By Jonti Olds. Uses NVIDIA Parakeet, OpenAI Whisper, sherpa-onnx, "
+            "faster-whisper, CTranslate2, Silero VAD and Qt.</p>"
+            f"<p>GNU General Public License, version 3 or later. No warranty.<br>"
+            f"<a href=\"{HOMEPAGE}\">{HOMEPAGE}</a></p>"
         )
 
 
@@ -4395,11 +4221,6 @@ class LogWindow(Window):
         self.setWindowTitle("Log")
         alt = Letters()
         layout = QVBoxLayout(self)
-        note = QLabel(f"What {APP_NAME} has written down since it was started, the newest "
-                      "last. It is kept on this computer. \"Copy all\" takes it, with the "
-                      "version and the model in use, for pasting into a report of a fault.")
-        note.setWordWrap(True)
-        layout.addWidget(note)
         self.page = QPlainTextEdit()
         self.page.setReadOnly(True)
         self.page.setTabChangesFocus(True)
@@ -4409,6 +4230,7 @@ class LogWindow(Window):
         row = QHBoxLayout()
         copy = QPushButton(alt("Copy all"))
         copy.clicked.connect(self.on_copy)
+        explain(copy, "Copies the log with the version and model, for reporting a problem.")
         self.copied = QLabel()
         row.addWidget(copy)
         if config.WINDOWS:
@@ -4479,10 +4301,8 @@ class HelpWindow(Window):
     STEP_WORDS = {"keys": "presses keys", "open": "opens a file or a page", "run": "runs a program",
                   "type": "types a text", "wait": "waits", "ask": "asks first"}
     ALWAYS = (
-        ("\"Wake up\"", "Wakes dictation: from then on what you say is typed. It is "
-                        "listened for while dictation is asleep."),
-        ("\"Go to sleep\"", "Sends dictation to sleep: nothing more is typed until you "
-                            "say \"wake up\"."),
+        ("\"Wake up\"", "Starts dictation."),
+        ("\"Go to sleep\"", "Stops dictation until you say \"wake up\"."),
     )
 
     def __init__(self, engine: Engine, hub: Hub | None = None):
@@ -4494,17 +4314,11 @@ class HelpWindow(Window):
         alt = Letters()
         close = QPushButton(alt("Close"))
         layout = QVBoxLayout(self)
-        note = QLabel("Everything that can be said as a command, and the signs that can be "
-                      "said by name. Anything else you say is typed. Each of these can be "
-                      "switched off in Settings; what is switched off is typed as ordinary "
-                      "words.")
-        note.setWordWrap(True)
-        layout.addWidget(note)
         row = QHBoxLayout()
         label = QLabel(alt("Find:"))
         self.find = FindBox()
         self.find.setClearButtonEnabled(True)
-        self.find.setPlaceholderText("Type or say a word to narrow the list, such as select or comma")
+        self.find.setPlaceholderText("Type or say a word to search")
         self.find.setAccessibleName("Find in the list of what can be said")
         self.own = OwnLine(self.find)      # dictation goes into it while it has the keyboard
         self.find.focused.connect(self.on_find_focus)
@@ -4523,7 +4337,7 @@ class HelpWindow(Window):
         row = QHBoxLayout()
         settings = QPushButton(alt("Settings…"))
         settings.clicked.connect(lambda: self.hub.show_settings())
-        explain(settings, "Opens Settings, where each of these can be switched on or off.")
+        explain(settings, "Opens Settings, where you can turn commands on or off.")
         close.clicked.connect(self.close)
         row.addWidget(settings)
         row.addStretch()
@@ -4569,16 +4383,15 @@ class HelpWindow(Window):
             head, gap, more = label.partition("  ")  # what to say, then anything about it
             line = f"<b>{html.escape(head)}</b>" + (f" &nbsp;{html.escape(more)}" if more else "")
             if not on:
-                line = f"<i>{line}</i><br>Switched off in Settings: it is typed as words."
+                line = f"<i>{line}</i><br>Switched off in Settings."
             parts.append(f"<p style='margin-left: 12px'>{line}"
                          + (f"<br>{html.escape(about)}" if about else "") + "</p>")
             self.shown.append(key)
             count += 1
         if not parts:
-            parts.append("<p>Nothing that can be said has those words in it. Clear the box "
-                         "to see everything.</p>")
+            parts.append("<p>No matches.</p>")
         self.page.setHtml("".join(parts))
-        self.count.setText(f"{count} shown" if wanted else f"{count} in all")
+        self.count.setText(f"{count} shown" if wanted else f"{count} commands")
 
     def showEvent(self, event) -> None:
         self.fill()  # one may have been switched on or off since it was last open
@@ -4917,18 +4730,12 @@ class SamplesWindow(Window):
         self.folder = folder
         column = QVBoxLayout(self)
         intro = QLabel(
-            "Dictate into the box as you naturally would: an email or a message, pausing "
-            "where you would pause to think. Then put the text in the box right, to what you "
-            "meant, with every full stop, comma and capital where you want them, and press "
-            "\u201cKeep this sample\u201d. Make up what you say: it is kept, with its sound, "
-            "on this computer, so that where full stops go can be worked out from how you "
-            "really dictate. Corrections you make in it are noted, and weighed up later "
-            "with the words around them; \u201cCheck these samples\u201d scores each way "
-            "of putting full stops on them.")
+            "Dictate a message as you normally would, correct the text, then keep it. Samples "
+            "stay on this computer.")
         intro.setWordWrap(True)
         column.addWidget(intro)
         self.box = TryBox()
-        self.box.setPlaceholderText("Click here, say \u201cwake up\u201d, and dictate.")
+        self.box.setPlaceholderText("Click here, say \"wake up\", and dictate.")
         self.box.setTabChangesFocus(True)
         self.box.setAccessibleName("The box to dictate a sample into")
         self.box.setMinimumHeight(self.box.fontMetrics().lineSpacing() * 8 + 16)
@@ -4954,12 +4761,10 @@ class SamplesWindow(Window):
         column.addWidget(self.said)
         row = QHBoxLayout()
         self.keep_button = QPushButton("Keep this sample")
-        explain(self.keep_button, "Keeps the sound of each phrase you dictated into the box, "
-                                  "what was written for it, and the text as you have put it "
-                                  "right. Then the box is emptied for the next.")
+        explain(self.keep_button, "Saves the recording and your corrected text.")
         self.keep_button.clicked.connect(self.keep)
         again = QPushButton("Start again")
-        explain(again, "Empties the box and forgets what was dictated into it, keeping nothing.")
+        explain(again, "Clears the box without saving anything.")
         again.clicked.connect(self.start_again)
         row.addWidget(self.keep_button)
         row.addWidget(again)
@@ -4974,16 +4779,13 @@ class SamplesWindow(Window):
         column.addWidget(self.kept_list, 1)
         kept_row = QHBoxLayout()
         show = QPushButton("Show the folder")
-        explain(show, "Opens the folder the samples are kept in: each one's sound, and the "
-                      "text as you put it right.")
+        explain(show, "Opens the samples folder.")
         show.clicked.connect(self.show_folder)
         self.delete_button = QPushButton("Delete this one")
-        explain(self.delete_button, "Erases the sample chosen above, its sound and the words "
-                                    "you meant. It cannot be undone.")
+        explain(self.delete_button, "Deletes the selected sample.")
         self.delete_button.clicked.connect(self.delete_one)
         self.delete_all_button = QPushButton("Delete all…")
-        explain(self.delete_all_button, "Erases every sample kept, their sound and the words "
-                                        "you meant. It cannot be undone.")
+        explain(self.delete_all_button, "Deletes every sample.")
         self.delete_all_button.clicked.connect(self.delete_all)
         kept_row.addWidget(show)
         kept_row.addWidget(self.delete_button)
@@ -4992,13 +4794,12 @@ class SamplesWindow(Window):
         column.addLayout(kept_row)
         check_row = QHBoxLayout()
         self.check_button = QPushButton("Check these samples")
-        explain(self.check_button, "Types each sample again each of the three ways full stops "
-                                   "can be put, says how many marks each got wrong on your own "
-                                   "dictation, and which way did best.")
+        explain(self.check_button, "Tries each full stop setting on your samples and counts the "
+                                   "mistakes.")
         self.check_button.clicked.connect(self.check_samples)
         self.use_button = QPushButton("Use this way")
-        explain(self.use_button, "Puts full stops the way that did best on your samples: the "
-                                 "setting \"Full stops at the ends of phrases\".")
+        explain(self.use_button, "Changes \"Full stops at the ends of phrases\" to the setting "
+                                 "that did best.")
         self.use_button.clicked.connect(self.use_best)
         self.use_button.hide()
         check_row.addWidget(self.check_button)
@@ -5045,7 +4846,7 @@ class SamplesWindow(Window):
         for here, record in reversed(kept):
             phrases = record.get("phrases", [])
             when = record.get("kept", "")
-            row = QListWidgetItem(f"{when} — {len(phrases)} phrase"
+            row = QListWidgetItem(f"{when}, {len(phrases)} phrase"
                                   f"{'s' if len(phrases) != 1 else ''}")
             row.setData(Qt.ItemDataRole.UserRole, here)
             row.setData(Qt.ItemDataRole.UserRole + 1, (when, len(phrases)))
@@ -5060,7 +4861,7 @@ class SamplesWindow(Window):
                     for n in range(self.kept_list.count())]
             self.kept_list.setCurrentRow(rows.index(chosen) if chosen in rows else 0)
         else:
-            self.kept_label.setText(f"None kept yet. They are kept in {self.folder}.")
+            self.kept_label.setText(f"No samples yet. They are saved in {self.folder}.")
         self.delete_button.setEnabled(bool(kept))
         self.delete_all_button.setEnabled(bool(kept))
 
@@ -5077,11 +4878,9 @@ class SamplesWindow(Window):
         if not here:
             return
         item = self.kept_list.currentItem()
-        when, phrases = item.data(Qt.ItemDataRole.UserRole + 1) or ("", 0)
-        if not ask(self, f"Delete the sample kept {when}? Its {phrases} "
-                         f"phrase{'s' if phrases != 1 else ''}, with your voice, and the "
-                         "words you meant, are erased from this computer. It cannot be "
-                         "undone.", careful=True):
+        when, _ = item.data(Qt.ItemDataRole.UserRole + 1) or ("", 0)
+        if not ask(self, f"Delete the sample from {when}? This can't be undone.",
+                   careful=True):
             return
         samples_module.forget(self.folder, only=here)
         self.refresh()
@@ -5091,9 +4890,9 @@ class SamplesWindow(Window):
         count = len(samples_module.kept(self.folder))
         if not count:
             return
-        if not ask(self, f"Delete all {count} sample{'s' if count != 1 else ''}? Their sound, "
-                         "and the words you meant, are erased from this computer. It cannot "
-                         "be undone.", careful=True):
+        if not ask(self, f"Delete {'all ' if count != 1 else 'the only '}"
+                         f"{f'{count} samples' if count != 1 else 'sample'}? This can't be "
+                         "undone.", careful=True):
             return
         samples_module.forget(self.folder)
         self.refresh()
@@ -5114,23 +4913,21 @@ class SamplesWindow(Window):
         self.use_button.hide()
         self._best = ""
         if samples_module.kept(self.folder):
-            self.check_label.setText("Samples changed: “Check these samples” scores "
-                                     "them again.")
+            self.check_label.setText("The samples have changed. Check them again for new scores.")
         else:
             self.check_label.setText("")
         pairs = sorted(self.learned.items())
         if pairs:
-            shown = ", ".join(f"“{heard}” → “{wanted}”"
+            shown = ", ".join(f"\"{heard}\" → \"{wanted}\""
                               for heard, wanted in pairs[:4])
             more = f" and {len(pairs) - 4} more" if len(pairs) > 4 else ""
             self.learn_label.setText(f"Noted {len(pairs)} correction"
-                                     f"{'s' if len(pairs) != 1 else ''} from your samples, "
-                                     f"to be weighed up with the words around them (not put "
-                                     f"in as blanket changes): {shown}{more}.")
+                                     f"{'s' if len(pairs) != 1 else ''}, not applied "
+                                     f"automatically: {shown}{more}.")
             self.learn_label.setToolTip("\n".join(f"{heard} → {wanted}"
                                                  for heard, wanted in pairs))
         else:
-            self.learn_label.setText("No corrections to note yet.")
+            self.learn_label.setText("No corrections yet.")
             self.learn_label.setToolTip("")
 
     def check_samples(self) -> None:
@@ -5166,18 +4963,18 @@ class SamplesWindow(Window):
             return
         scores = ", ".join(f"{bench_module.SHORT[way]} {found['ways'][way]['per_100']:.1f}"
                            for way in bench_module.SHORT)
-        text = (f"On your {found['samples']} sample{'s' if found['samples'] != 1 else ''} "
-                f"({found['words']} words, {found['misheard']} misheard): wrong marks per 100 "
-                f"words — {scores}.")
+        text = (f"{found['samples']} sample{'s' if found['samples'] != 1 else ''}, "
+                f"{found['words']} words, {found['misheard']} misheard. Wrong marks per 100 "
+                f"words: {scores}.")
         if not found.get("model", True):
-            text += (" The punctuation model isn't installed, so \"where the words decide\" "
-                     "was scored as it falls back, on the recogniser's own full stops.")
+            text += (" The punctuation model isn't installed, so \"automatic\" was scored "
+                     "without it.")
         best = found.get("best", "")
         if best:
             text += f" Best: {bench_module.SHORT[best]}."
             if best != joins.sentence_ends(self.engine.settings):
                 self._best = best
-                self.use_button.setText(f"Use “{bench_module.SHORT[best]}”")
+                self.use_button.setText(f"Use \"{bench_module.SHORT[best]}\"")
                 self.use_button.show()
         self.check_label.setText(text)
 
@@ -5186,8 +4983,7 @@ class SamplesWindow(Window):
             return
         self.engine.set_sentence_ends(self._best)
         self.use_button.hide()
-        self.check_label.setText(self.check_label.text().rstrip(".")
-                                 + ", now used for what is said from here on.")
+        self.check_label.setText(self.check_label.text() + " Now in use.")
         self._best = ""
 
     def busy(self) -> bool:
@@ -5277,17 +5073,15 @@ class WelcomeWindow(Window):
         layout = QVBoxLayout(inner)
 
         elsewhere = engine.settings.remote
-        own = ("on a computer of your own" if elsewhere.get("on") and elsewhere.get("address")
-               else "on this computer")
-        what = QLabel(f"{APP_NAME} types what you say, in English, into the program you are "
-                      "working in, and takes spoken commands such as \"scratch that\". "
-                      f"Nothing you say goes to the cloud: it is all done {own}. "
-                      "Nothing here has to be changed before you start.")
+        own = ("your own computers" if elsewhere.get("on") and elsewhere.get("address")
+               else "this computer")
+        what = QLabel("Dictate in English into the program you are working in. "
+                      f"Runs on {own}. No account, no cloud.")
         what.setWordWrap(True)
         layout.addWidget(what)
 
         # Whether the microphone hears them: the bar, and always the same in words.
-        box = QGroupBox("Your microphone")
+        box = QGroupBox("Microphone")
         column = QVBoxLayout(box)
         row = QHBoxLayout()
         self.volume = VolumeBar()
@@ -5311,7 +5105,7 @@ class WelcomeWindow(Window):
         column.addLayout(row)
         layout.addWidget(box)
 
-        box = QGroupBox("What to do")
+        box = QGroupBox("Try it")
         column = QVBoxLayout(box)
         self.steps = QLabel()
         self.steps.setWordWrap(True)
@@ -5321,15 +5115,13 @@ class WelcomeWindow(Window):
         if "other_apps" in settings_module.BY_KEY:
             # The one setting a newcomer may need at once: without Word or Writer, this
             # is what makes it work in the program they have.
-            self.other = QCheckBox(alt("Also dictate into other programs' text boxes, "
-                                       "such as a chat box"))
+            self.other = QCheckBox(alt("Also dictate into other programs' text boxes"))
             self.other.setChecked(engine.settings.enabled("other_apps"))
             self.other.clicked.connect(self.on_other)
             explain(self.other, help_for("other_apps"))
             column.addWidget(self.other)
         self.box = TryBox()
-        self.box.setPlaceholderText("Click here, say \"wake up\", and talk. Your words appear "
-                                    "here.")
+        self.box.setPlaceholderText("Click here, say \"wake up\", and talk.")
         self.box.setTabChangesFocus(True)
         self.box.setAccessibleName("A box to try dictating in")
         self.box.setMinimumHeight(self.box.fontMetrics().lineSpacing() * 4 + 16)
@@ -5346,7 +5138,7 @@ class WelcomeWindow(Window):
         layout.addWidget(box, 1)
 
         # The model to use: shown until it is the one in use.
-        self.model_box = QGroupBox("The model to use")
+        self.model_box = QGroupBox("Speech model")
         column = QVBoxLayout(self.model_box)
         self.model_note = QLabel()
         self.model_note.setWordWrap(True)
@@ -5367,7 +5159,7 @@ class WelcomeWindow(Window):
 
         self.key_chooser = self.start_tick = None
         if config.WINDOWS:
-            box = QGroupBox("Two choices")
+            box = QGroupBox("Options")
             column = QVBoxLayout(box)
             self.key_chooser = KeyChooser(engine, self.hub, alt)
             column.addWidget(self.key_chooser)
@@ -5387,11 +5179,9 @@ class WelcomeWindow(Window):
         settings = QPushButton(alt("Settings…"))
         settings.clicked.connect(lambda: self.hub.show_settings())
         close.clicked.connect(self.close)
-        again = QLabel("This window is \"Getting started\" in the icon's menu.")
-        again.setWordWrap(True)
         row.addWidget(say)
         row.addWidget(settings)
-        row.addWidget(again, 1)
+        row.addStretch()
         row.addWidget(close)
         outer.addLayout(row)
         self.timer = QTimer(self)  # follows the microphone and the state while it is open
@@ -5427,17 +5217,16 @@ class WelcomeWindow(Window):
 
     def say_steps(self) -> None:
         wake, sleep = self.wake_and_sleep()
-        text = (f"1. Click in the box below, or in a program it works with: {self.programs()}.\n"
-                f"2. Say {wake}. The icon by the clock turns green, and the line under the "
-                "box says Awake.\n"
-                "3. Talk, and pause: your words appear when you pause.\n"
-                f"4. Say {sleep} when you have finished.")
+        text = (f"1. Click in the box below{self.programs()}.\n"
+                f"2. Say {wake}. The icon by the clock turns green.\n"
+                "3. Talk. Your words appear when you pause.\n"
+                f"4. Say {sleep} to stop.")
         if self.steps.text() != text:
             self.steps.setText(text)
 
     def programs(self) -> str:
-        """The programs dictation goes into on this system without anything being
-        ticked: those whose links the engine has, which leaves out any that are switched
+        """", or in ..." with the programs dictation goes into on this system without
+        anything being ticked: those whose links the engine has, which leaves out any that are switched
         off here or couldn't be set up."""
         targets = getattr(self.engine, "targets", None)
         has = lambda name: getattr(targets, name, True) is not None
@@ -5449,8 +5238,9 @@ class WelcomeWindow(Window):
         if has("vscode"):
             found.append("Visual Studio Code")
         if not found:
-            return "none is set up on this computer, so tick the box below for other programs"
-        return found[0] if len(found) == 1 else ", ".join(found[:-1]) + " or " + found[-1]
+            return ""
+        return ", or in " + (found[0] if len(found) == 1 else
+                             ", ".join(found[:-1]) + " or " + found[-1])
 
     # ---- the box to try it in ------------------------------------------------------------
     def on_box_focus(self, has: bool) -> None:
@@ -5500,12 +5290,10 @@ class WelcomeWindow(Window):
                            f"{failed} \"Settings\", below, has \"Install or remove models\".")
         elif not status.ready:
             self.say_level("Loading…", reading.GREY,
-                           "The model is being loaded. That takes a few seconds.")
+                           "This takes a few seconds.")
         elif off:
             self.say_level("Off", reading.RED,
-                           "The microphone is off, so nothing is heard. Press \"Turn the "
-                           "microphone on\": dictation then waits, asleep, for you to say "
-                           "\"wake up\".")
+                           "The microphone is off.")
         else:
             self.hear(status.meter, status.loud)
         if off or failed or not status.ready:
@@ -5514,8 +5302,8 @@ class WelcomeWindow(Window):
         wake, sleep = self.wake_and_sleep()
         words = ("No model could be loaded." if failed else
                  "Loading the model…" if not status.ready else
-                 "Off: the microphone is closed." if off else
-                 f"Awake: talk, and pause. Say {sleep} to stop." if status.awake else
+                 "The microphone is off." if off else
+                 f"Awake. Say {sleep} to stop." if status.awake else
                  f"Asleep. Say {wake} to dictate.")
         self.say_steps()   # the words for waking follow the setting, if it has been changed
         if self.state.text() != words:
@@ -5547,9 +5335,7 @@ class WelcomeWindow(Window):
             self.say_level(self.verdict, colour, reading.ADVICE[self.verdict])
         else:
             self.say_level("Say something", reading.GREY,
-                           "Speak as you do when you dictate: the bar should move, and "
-                           "these words say whether you are loud enough. Nothing is typed "
-                           "while dictation is asleep.")
+                           "Talk as you normally would. The bar should move.")
 
     def say_level(self, words: str, colour: tuple, advice: str) -> None:
         if self.level.text() != words:
@@ -5570,14 +5356,13 @@ class WelcomeWindow(Window):
         # beside a Parakeet. See Downloads.start.)
         first = self.downloads.after == RECOMMENDED
         coming = self.downloads.name == RECOMMENDED or first
-        best = "Parakeet Unified is the best of the models so far, and the one to use."
+        best = "Parakeet Unified is the recommended model."
         self.model_box.setVisible(not in_use or self.arrived)
         self.model_bar.setVisible(coming)
         self.model_go.setVisible(not in_use)
         self.model_go.setEnabled(True)
         if in_use:
-            self.model_note.setText("Parakeet Unified is installed, and is now the model in "
-                                    "use for dictation.")
+            self.model_note.setText("Parakeet Unified is installed and in use.")
         elif installed:
             self.model_note.setText(f"{best} It is installed, but another is in use.")
             self.model_go.setText("Use Parakeet Unified")
@@ -5590,14 +5375,13 @@ class WelcomeWindow(Window):
             self.model_bar.setValue(round(1000 * done / total) if total else 0)
             self.model_note.setText(
                 f"{best} " + ("Pausing…" if self.downloads.pausing() else
-                              ("The Small model is fetched first, which it needs beside it. "
+                              ("It needs the Small model, which is downloaded first. "
                                if first else "")
                               + f"Downloading: {int(100 * done / total)}%  "
                               f"({models.size_text(done)} of {models.size_text(total)}). "
-                              "It goes on if this window is closed"
-                              + (", and is put to use when it has arrived."
-                                 if self.wanted else ". Choose it in Settings when it has "
-                                                     "arrived.") if total
+                              "You can close this window."
+                              + ("" if self.wanted else " Choose it in Settings when it "
+                                                        "finishes.") if total
                               else "Starting the download…"))
             self.model_go.setText("Pause the download")
             self.model_go.setEnabled(not self.downloads.pausing())
@@ -5606,9 +5390,8 @@ class WelcomeWindow(Window):
             size = models.size_text(known.megabytes * 1e6)
             self.model_note.setText(
                 f"{best} " + (f"{self.problem} " if self.problem else "")
-                + (f"The download is paused, with {models.size_text(part)} of {size} here."
-                   if part else
-                   f"It is a download of {size}, and is put to use when it has arrived."))
+                + (f"The download is paused at {models.size_text(part)} of {size}."
+                   if part else f"It is a {size} download."))
             self.model_go.setText("Carry on with the download" if part
                                   else "Install Parakeet Unified")
 
@@ -5679,8 +5462,8 @@ class StatusWindow(Window):
         self.notice = QLabel()  # the last notice, which has no tray to be shown by
         self.notice.setWordWrap(True)
         layout.addWidget(self.notice)
-        self.why = QLabel("This desktop has no system tray for the icon to sit in, so this "
-                          "window stands in for it. Minimise it to put it out of the way.")
+        self.why = QLabel("This desktop has no system tray, so this window takes its place. "
+                          "Minimise it to hide it.")
         self.why.setWordWrap(True)
         layout.addWidget(self.why)
         grid = QGridLayout()
@@ -5990,9 +5773,8 @@ class Tray:
             if waiting and not self.extension_failed:
                 self.say(
                     APP_NAME,
-                    "The Writer extension is waiting to be put in. Save your work, close "
-                    "LibreOffice for a few seconds, then open it again. You will be told "
-                    "when Writer is ready.",
+                    "To finish installing the Writer extension, save your work and close "
+                    "LibreOffice for a few seconds.",
                     self.loading_icon, 8000,
                 )
         if not waiting or self.updating or self.extension_failed:
@@ -6020,15 +5802,13 @@ class Tray:
             self.extension_failed = True
             print(f"the Writer extension could not be put in: {problem}", flush=True)
             self.settings_window.extension_problem = (
-                f"The Writer extension could not be put into LibreOffice: {problem} "
-                "Dictation into Writer won't work until it is in. Running the installer "
-                f"again puts it in; otherwise it is tried again when {APP_NAME} next starts.")
-            self.say(APP_NAME, "The Writer extension could not be put into LibreOffice. "
-                               "Settings says why, and what to do.", self.failed_icon, 10000)
+                f"The Writer extension could not be installed: {problem} Dictation into "
+                f"Writer won't work without it. Run the installer again, or restart {APP_NAME}.")
+            self.say(APP_NAME, "The Writer extension could not be installed. "
+                               "Open Settings for details.", self.failed_icon, 10000)
         else:
             print("the Writer extension is in", flush=True)
-            self.say(APP_NAME, "Writer is ready. Open LibreOffice Writer again and you can "
-                               "dictate into it.", self.icons[State.AWAKE, 0], 6000)
+            self.say(APP_NAME, "Writer is ready for dictation. You can open it again.", self.icons[State.AWAKE, 0], 6000)
         self.settings_window.refresh_banner()
 
     def on_show_meter(self) -> None:
@@ -6129,8 +5909,8 @@ class Tray:
             if getattr(self.engine, "_holds", 0):
                 # A reading or a voice-test recording has the microphone: waking
                 # dictation beside it would have what is read aloud typed somewhere.
-                self.announce("Dictation is off while a recording is being made. Pause the "
-                              "reading, or stop the recording, first.", "info")
+                self.announce("Dictation is off while recording. Pause or stop the recording "
+                              "first.", "info")
                 return
             self.engine.wake()
 

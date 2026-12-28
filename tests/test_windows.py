@@ -9,6 +9,7 @@ run of the whole suite other tests have loaded it by then, with the person's own
 So these tests are then run in a process of their own, where the throwaway folder is
 named before anything of the app is loaded: see the foot of this file.
 """
+import json
 import os
 import shutil
 import subprocess
@@ -231,7 +232,7 @@ if HAVE_QT and ALONE:
             window = self.window([])
             box = window.remote_wake
             self.assertTrue(box.isChecked())
-            self.assertIn("it has to", box.text())
+            self.assertIn("required", box.text())
             self.assertIn("color", box.styleSheet())                  # greyed
             self.assertIn("no speech model of its own", box.toolTip())
             box.click()                                               # it can't be unticked
@@ -350,7 +351,7 @@ if HAVE_QT and ALONE:
             window.delete_one()
             self.assertEqual([path for path, _ in samples.kept(self.folder)], [newest])
             self.assertEqual(window.kept_list.count(), 1)
-            self.assertIn("Delete the sample kept", answers[-1][0])
+            self.assertIn("Delete the sample from", answers[-1][0])
             self.assertTrue(answers[-1][1])                # asked first, and carefully
             window.delete_all()                            # answered No: nothing goes
             self.assertEqual(len(samples.kept(self.folder)), 1)
@@ -390,7 +391,7 @@ if HAVE_QT and ALONE:
             window.keep()
             self.assertEqual(window.learned, {"junty": "Jonti"})
             self.assertIn("Noted 1 correction", window.learn_label.text())
-            self.assertIn("not put in as blanket changes", window.learn_label.text())
+            self.assertIn("not applied automatically", window.learn_label.text())
             self.assertIn("→ Jonti", window.learn_label.toolTip())
 
         def test_deleting_a_sample_forgets_what_it_taught(self):
@@ -408,7 +409,7 @@ if HAVE_QT and ALONE:
             self.assertEqual(window.learned, {"junty": "Jonti"})
             window.delete_all()
             self.assertEqual(window.learned, {})
-            self.assertIn("No corrections to note", window.learn_label.text())
+            self.assertIn("No corrections yet", window.learn_label.text())
 
         def test_check_scores_the_samples_and_offers_the_best_way(self):
             import time
@@ -430,7 +431,7 @@ if HAVE_QT and ALONE:
                     if not window._checking:
                         break
                     time.sleep(0.02)
-            self.assertIn("wrong marks per 100 words", window.check_label.text())
+            self.assertIn("Wrong marks per 100 words", window.check_label.text())
             self.assertFalse(window.use_button.isHidden())
             window.use_best()
             self.assertEqual(self.engine.settings.sentence_ends, "words")
@@ -532,7 +533,7 @@ if HAVE_QT and ALONE:
             self.assertEqual(chooser.currentData(), "flac")
             self.assertEqual([chooser.itemText(n).split(":")[0] for n in range(chooser.count())],
                              ["FLAC", "Opus", "Raw"])
-            self.assertIn("exactly what was heard", chooser.toolTip())
+            self.assertIn("FLAC loses nothing", chooser.toolTip())
 
         def test_it_shows_what_was_chosen_before(self):
             self.assertEqual(self.window(sound="opus").remote_sound.currentData(), "opus")
@@ -586,7 +587,7 @@ if HAVE_QT and ALONE:
             self.assertIn("Key: the-old-key", window.share_note.text())
             window.share_new_key.click()
             (question, careful), = self.questions
-            self.assertIn("Nobody will be answered with the old key", question)
+            self.assertIn("Computers with the old key can't connect", question)
             self.assertTrue(careful)                              # Enter alone changes nothing
             self.assertIn("new key", self.engine.asked)
             self.assertIn("Key: a-new-key", window.share_note.text())
@@ -601,8 +602,8 @@ if HAVE_QT and ALONE:
 
         def test_it_says_what_it_is_for(self):
             tip = self.window(on=True, key="k").share_new_key.toolTip()
-            self.assertIn("no longer to use this computer", tip)
-            self.assertIn("has to be given the new key", tip)
+            self.assertIn("Replaces the key", tip)
+            self.assertIn("until you give them the new one", tip)
 
     class WhichNetworkItIsSharedOn(unittest.TestCase):
         """The choice between every network this computer is on and one of them, by name."""
@@ -645,7 +646,7 @@ if HAVE_QT and ALONE:
             self.assertEqual(self.offered(window)[0][0], "Every network this computer is on")
             self.assertIn("192.168.1.20", self.offered(window)[1][0])
             self.assertEqual(window.share_where.currentData(), "")
-            self.assertIn("encrypted", window.share_where.toolTip())
+            self.assertIn("encrypted", window.share_on.toolTip())
 
         def test_choosing_one_is_passed_on_and_so_is_going_back(self):
             window = self.window(self.TWO, on=True, key="k")
@@ -673,7 +674,7 @@ if HAVE_QT and ALONE:
             self.assertEqual(window.share_where.currentData(), "office-vpn")
             self.assertIn("isn't on it just now", window.share_where.currentText())
             self.assertIn("Not working yet: this computer isn't on the network", window.share_note.text())
-            self.assertIn("looked for again", window.share_note.text())
+            self.assertIn("Checking again", window.share_note.text())
 
         def test_the_list_follows_the_networks_as_they_come_and_go(self):
             window = self.window(self.HOME, on=True, key="k")
@@ -1002,14 +1003,78 @@ if HAVE_QT and ALONE:
             self.window.close()  # and never into a window that is closed
             self.assertIsNone(self.engine.targets.own)
 
+    class WhatModelsAreCalled(unittest.TestCase):
+        """A model retrained here goes by the name it was given, in every window."""
+
+        def setUp(self):
+            for name, called in (("parakeet-unified-en-0.6b", ""),
+                                 ("parakeet-unified-en-0.6b-mine-evening", "Evening voice"),
+                                 ("parakeet-unified-en-0.6b-mine-morning", "Morning voice")):
+                here = os.path.join(config.MODEL_DIR, name)
+                os.makedirs(here, exist_ok=True)
+                self.addCleanup(shutil.rmtree, here, True)
+                for part in ("tokens.txt", "encoder.int8.onnx", "decoder.int8.onnx", "joiner.int8.onnx"):
+                    open(os.path.join(here, part), "w").close()
+                if called:
+                    with open(os.path.join(here, training.ABOUT), "w") as f:
+                        json.dump({"name": called, "base": "parakeet-unified"}, f)
+
+        def test_the_list_of_models_and_its_buttons_say_the_given_names(self):
+            window = tray.ModelsWindow(Engine(), lambda: None)
+            self.addCleanup(window.close)
+            lines = {name: row[0].text() for name, row in window.rows.items()}
+            self.assertEqual(lines["parakeet-unified-en-0.6b-mine-evening"],
+                             "Evening voice: Parakeet Unified trained on your voice")
+            self.assertEqual(lines["parakeet-unified-en-0.6b"], "Parakeet Unified: recommended")
+            self.assertEqual(len(set(lines.values())), len(lines))     # no two read the same
+            button = window.rows["parakeet-unified-en-0.6b-mine-morning"][3]
+            self.assertEqual(button.accessibleName(), "Remove Morning voice")
+
+        def test_only_one_is_recommended_and_only_one_is_the_most_accurate(self):
+            window = tray.ModelsWindow(Engine(), lambda: None)
+            self.addCleanup(window.close)
+            lines = [row[0].text() for row in window.rows.values()]
+            self.assertEqual(sum("recommended" in line for line in lines), 1)
+            self.assertEqual(sum("the most accurate" in line for line in lines), 1)
+
+        def test_two_that_would_read_the_same_show_their_folders(self):
+            for name in ("small.en", "small.en-copy"):
+                a_model(name)
+                self.addCleanup(shutil.rmtree, os.path.join(config.MODEL_DIR, name), True)
+            lines = tray.listed(["small.en", "small.en-copy", "medium.en"])
+            self.assertIn("(small.en)", lines["small.en"])
+            self.assertIn("(small.en-copy)", lines["small.en-copy"])
+            self.assertNotIn("(", lines["medium.en"])
+
+        def test_about_says_the_folder_once(self):
+            engine = Engine()
+            engine.settings.model = "parakeet-unified-en-0.6b-mine-evening"
+            text = tray.AboutWindow(engine).text()
+            self.assertIn("Evening voice  (parakeet-unified-en-0.6b-mine-evening)", text)
+            self.assertEqual(text.count("mine-evening"), 1)
+
+        def test_about_is_as_wide_as_its_words_on_a_small_screen(self):
+            window = tray.AboutWindow(Engine())
+            self.addCleanup(window.close)
+            window.show()
+            APP.processEvents()
+            self.assertLessEqual(window.body.geometry().right(), window.rect().right())
+            self.assertGreaterEqual(window.width(), window.sizeHint().width())
+
+    class OneKindOfQuote(unittest.TestCase):
+        def test_the_windows_use_straight_quotes_throughout(self):
+            with open(tray.__file__, encoding="utf-8") as f:
+                source = f.read()
+            for mark in ("\u201c", "\u201d", "\\u201c", "\\u201d"):
+                self.assertNotIn(mark, source)
+
     class Welcome(unittest.TestCase):
         def test_it_says_what_to_do_and_that_it_is_for_english(self):
             from PyQt6.QtWidgets import QLabel
             window = tray.WelcomeWindow(Engine())
             self.addCleanup(window.deleteLater)
             words = " ".join(label.text() for label in window.findChildren(QLabel))
-            for wanted in ("English", "\"wake up\"", "\"go to sleep\"", "1.", "4.",
-                           "Getting started"):
+            for wanted in ("English", "\"wake up\"", "\"go to sleep\"", "1.", "4."):
                 self.assertIn(wanted, words)
             buttons = [b.text().replace("&", "") for b in window.findChildren(QPushButton)]
             for wanted in ("What can I say?", "Settings…", "Close"):
@@ -1021,20 +1086,20 @@ if HAVE_QT and ALONE:
             engine = Engine()
             here = tray.WelcomeWindow(engine)
             self.addCleanup(here.deleteLater)
-            self.assertIn("Nothing you say goes to the cloud: it is all done on this computer.", said(here))
+            self.assertIn("Runs on this computer. No account, no cloud.", said(here))
             engine.settings.remote = dict(engine.settings.remote, on=True, address="192.0.2.7")
             there = tray.WelcomeWindow(engine)
             self.addCleanup(there.deleteLater)
-            self.assertIn("it is all done on a computer of your own.", said(there))
+            self.assertIn("Runs on your own computers. No account, no cloud.", said(there))
             about = tray.AboutWindow(engine).text()
-            self.assertIn("Nothing you say goes to the cloud", about)
-            self.assertIn("is sent to the computer of yours that you chose in Settings (192.0.2.7)", about)
-            self.assertIn("encrypted on the way", about)
+            self.assertIn("No account, no cloud.", about)
+            self.assertIn("is sent, encrypted, to your computer at 192.0.2.7", about)
+            self.assertIn("text just before the cursor, your word list", about)   # what goes with it
+            self.assertNotIn("Runs on this computer", about)
             self.assertNotIn("sent anywhere", about)
             engine.settings.remote = dict(engine.settings.remote, on=False)
             about = tray.AboutWindow(engine).text()
-            self.assertIn("everything is done on this computer", about)
-            self.assertIn("another computer of your own", about)
+            self.assertIn("Runs on this computer. No account, no cloud.", about)
             self.assertNotIn("sent anywhere", about)
 
         def test_the_level_is_said_in_words_as_well_as_shown(self):
@@ -1070,7 +1135,7 @@ if HAVE_QT and ALONE:
             window = tray.WelcomeWindow(engine)
             self.addCleanup(window.deleteLater)
             self.assertFalse(window.model_box.isHidden())
-            self.assertIn("Parakeet Unified is the best of the models so far",
+            self.assertIn("Parakeet Unified is the recommended model",
                           window.model_note.text())
             engine.settings.model = tray.RECOMMENDED
             window.refresh_model()
@@ -1082,14 +1147,14 @@ if HAVE_QT and ALONE:
             self.addCleanup(window.deleteLater)
             steps = window.steps.text()
             self.assertIn('Say "wake up".', steps)
-            self.assertIn('Say "go to sleep" when', steps)
+            self.assertIn('Say "go to sleep" to stop', steps)
             self.assertNotIn('"wake"', steps)
             engine.settings.states["short_wake"] = True      # switched on in Settings since
             window.refresh_state() if hasattr(window, "refresh_state") else window.say_steps()
             window.say_steps()
             steps = window.steps.text()
             self.assertIn('Say "wake up" (or just "wake").', steps)
-            self.assertIn('Say "go to sleep" (or just "sleep") when', steps)
+            self.assertIn('Say "go to sleep" (or just "sleep") to stop', steps)
 
         def test_its_button_downloads_it_and_puts_it_to_use_on_arrival(self):
             engine, started = Engine(), []
@@ -1110,7 +1175,7 @@ if HAVE_QT and ALONE:
             fetches.finished.emit(tray.RECOMMENDED, "")  # it has arrived
             self.assertIn(("model", tray.RECOMMENDED), engine.asked)
             self.assertEqual(changed, [True])
-            self.assertIn("now the model in use", window.model_note.text())
+            self.assertIn("installed and in use", window.model_note.text())
 
         def test_a_download_that_fails_says_why_in_the_window(self):
             window = tray.WelcomeWindow(Engine())
@@ -1213,7 +1278,7 @@ if HAVE_QT and ALONE:
             self.assertIn("1 shown", self.window.count.text())
             self.window.find.setText("xyzzy")
             self.assertEqual(self.window.shown, [])
-            self.assertIn("Nothing that can be said", self.window.page.toPlainText())
+            self.assertIn("No matches", self.window.page.toPlainText())
             self.window.find.setText("")
             self.assertEqual(len(self.window.shown), everything)
 
@@ -1325,12 +1390,25 @@ if HAVE_QT and ALONE:
             self.window.refresh_banner()
             self.assertTrue(self.window.banner_box.isHidden())
 
+        def test_it_never_opens_scrolling_sideways_where_the_screen_has_room(self):
+            self.window.show()
+            self.window.resize(300, 500)
+            APP.processEvents()
+            self.assertGreater(self.window.scroll.horizontalScrollBar().maximum(), 0)
+            self.window.fit_page()
+            APP.processEvents()
+            widest = self.window.screen().availableGeometry().width() - 24
+            if self.window.width() < widest:
+                self.assertEqual(self.window.scroll.horizontalScrollBar().maximum(), 0)
+            self.assertLessEqual(self.window.width(), widest)
+
         def test_the_recommended_model_is_parakeet_unified(self):
             from PyQt6.QtWidgets import QLabel
             words = " ".join(label.text() for label in self.window.findChildren(QLabel))
-            self.assertIn("Parakeet Unified is the best of the models so far", words)
-            # One rule, said where the model is chosen: no other model listens for "wake up".
-            self.assertIn("The model chosen here does all the listening, \"wake up\" included.", words)
+            self.assertIn("Parakeet Unified, which is recommended", words)
+            # One rule, said of the chooser: no other model listens for "wake up".
+            self.assertIn("for dictation and for hearing \"wake up\"",
+                          self.window.models.accessibleDescription())
             self.assertNotIn("still listened for", words)
             self.assertNotIn("recommended model", words)
             self.assertFalse(self.window.suggest.isHidden())  # it isn't installed here
@@ -1584,7 +1662,7 @@ if HAVE_QT and ALONE:
             self.t.on_extension("unopkg: the extension is damaged")
             self.assertTrue(self.t.extension_failed)
             self.assertFalse(self.t.updating)
-            self.assertIn("could not be put into LibreOffice", self.said[0][1])
+            self.assertIn("could not be installed", self.said[0][1])
             self.assertIn("the extension is damaged", self.t.settings_window.banner.text())
             self.t.extension_failed = False
             self.t.settings_window.extension_problem = ""
@@ -1742,7 +1820,7 @@ if HAVE_QT and ALONE:
             self.assertEqual(fetches.start(tray.RECOMMENDED), "")
             self.assertEqual((started, fetches.name, fetches.after),
                              ([config.WAKE_MODEL], config.WAKE_MODEL, tray.RECOMMENDED))
-            self.assertIn("Small is fetched first", said[0][0])
+            self.assertIn("Downloading Small first", said[0][0])
             here.add(config.WAKE_MODEL)
             fetches.on_over(config.WAKE_MODEL, "")           # Small has arrived
             self.assertEqual((started, fetches.name, fetches.after),
@@ -1832,7 +1910,7 @@ if HAVE_QT and ALONE:
             window.on_heard(3, 20, "something else entirely was said here instead")
             self.assertEqual(orders, ["again"])  # the second reading is held, not thrown away
             self.assertTrue(window.offered)
-            self.assertIn("press the space bar to keep it as you read it", window.said.text())
+            self.assertIn("press the space bar to keep it", window.said.text())
             self.assertEqual(reading.verdict(window.current, "something else entirely was said "
                                              "here instead"), reading.ASTRAY)
             window.reading = window.listening = False

@@ -32,11 +32,10 @@ NUMPAD_PLUS = "Number pad +"  # the key it always was, before there was a choice
 
 # What taking a key costs, where it costs something: said beside the chooser.
 COSTS = {
-    "Number pad +": "While it is chosen, the + of the number pad no longer types a plus.",
-    "Pause": "While it is chosen, the Pause key does nothing else.",
-    "Scroll Lock": "While it is chosen, the Scroll Lock key no longer switches scroll lock.",
-    "F9": "While it is chosen, F9 does nothing else in any program: Word and Outlook use "
-          "it to update fields and to send and receive.",
+    "Number pad +": "The number pad's + no longer types a plus.",
+    "Pause": "The Pause key does nothing else.",
+    "Scroll Lock": "The Scroll Lock key no longer switches scroll lock.",
+    "F9": "F9 stops working in other programs, including Word and Outlook.",
 }
 
 

@@ -58,8 +58,8 @@ def main() -> int:
                   f"({type(e).__name__}: {e}): phrases are typed as heard.")
     else:
         print("The model that checks what was heard makes sense isn't installed: phrases are "
-              "typed as heard. Switch dictation on once with \"Put right what was just typed\" "
-              "ticked, and it is fetched.")
+              "typed as heard. Switch dictation on once with \"Correct earlier words from "
+              "context\" ticked, and it is fetched.")
     result = bench.check(args.folder, decider=decider, reader=reader,
                          lexicon=Lexicon.load_default(), with_texts=args.show, build=False)
     if args.show:

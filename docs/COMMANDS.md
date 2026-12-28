@@ -214,8 +214,8 @@ nearest, and a notice asks for a number.
   usual.
 
 Kate, KWrite and boxes that are typed into show no numbers, and take the nearest place.
-Untick **Show numbers to choose from when several places match** in Settings to have
-the nearest taken everywhere.
+Untick **Show numbers when several places match** in Settings to have the nearest taken
+everywhere.
 
 **A sentence can still begin with "Select" or "Correct".** What you said is typed, and
 nothing is selected, when:
@@ -324,10 +324,10 @@ a sentence, to think, gets one too, with a capital after it: "it should be an op
 That the user can select." Settings has three ways to have it, under Formatting: **Full
 stops at the ends of phrases**.
 
-- **Only where I say "full stop"** (to begin with): the recogniser's stop is left off,
+- **Only when I say "full stop"** (to begin with): the recogniser's stop is left off,
   and you say "full stop" or "question mark" where you want one. Nothing is ever put in
   wrongly, but a sentence only ends where you say so.
-- **Where the words show a sentence has ended**: the recogniser's stop is held back
+- **Automatic**: the recogniser's stop is held back
   until you say your next words, and then the words decide. A pause in the middle of a
   sentence gets no stop and no capital ("an option that the user can select"); where a
   sentence did end, the stop goes in with the next words, and they start with a capital.
@@ -335,7 +335,7 @@ stops at the ends of phrases**.
   quiet, or when you say "new line" or "new paragraph", or put dictation to sleep; if you
   then carry on with the same sentence, that stop is taken out again. "Full stop", said,
   always ends a sentence there.
-- **At every pause, as the recogniser writes them**: its stops are kept. That suits
+- **At every pause**: the recogniser's stops are kept. That suits
   short messages said in one go; expect a stray full stop where you paused part of the
   way through a sentence.
 
@@ -408,8 +408,7 @@ more by themselves. That takes well under a second.
 A phrase is heard and typed by itself, and what you say next can show that part of it was
 wrong. Two things are done about that, each with a tick box in Settings.
 
-**Put right what was just typed when the next words show what it was** (under
-Formatting). As a new phrase goes in, the end of what was typed before it is looked over
+**Correct earlier words from context** (under Formatting). As a new phrase goes in, the end of what was typed before it is looked over
 again with the new words beside it:
 
 - a word that should have been another that sounds the same: "take the cat too", and then
@@ -418,7 +417,7 @@ again with the new words beside it:
   with a comma: "Hi Joe." and then ", how are you" becomes "Hi Joe, how are you". A stop
   that you said stays.
 
-**Hear a sentence again in one piece when it was said in two** (under Speed). A sentence
+**Recheck split sentences** (under Speed). A sentence
 said with a pause in the middle is heard as two halves, and each half lacks what the other
 would have told the recogniser: over 128 read sentences cut at a pause, that made nearly
 four times as many words wrong as hearing them whole. So when the second half has been
@@ -468,7 +467,7 @@ bill", where the "a" belongs to the bill.
 Pounds are written as money only where you say so: "UK pounds", "British pounds" or
 "pounds sterling". "A hundred pounds" by itself may be a weight, so it is left in words.
 
-To have sums left as the recogniser wrote them, untick **Write sums of money as figures**
+To have sums left as the recogniser wrote them, untick **Write money as figures**
 under Formatting in Settings.
 
 ## The spelling box
@@ -551,7 +550,8 @@ still gets the ordinary word. To tell, a phrase that comes out with one of your 
 it is listened to a second time without the list, and the two are compared. Your word
 stays if the second hearing wrote a name there or a word it didn't know, if a greeting or
 sign-off comes just before, or if you said the word by itself. Such phrases take about
-twice as long to appear. Keep the list short: forty words at most.
+twice as long to appear. Keep the list short: forty words at most. A part number such as
+vLR5340 goes in wherever its letters and figures were heard.
 
 Some things are never turned into one of your words:
 
@@ -609,8 +609,8 @@ fetches one.) Where there is no dictionary at all, your word wins there.
 
 ## Clicking by name
 
-Tick **"Click" and the words on a button, link or menu in the window in front**, under
-**Other programs** in Settings, and you can press what a window shows by saying "click"
+Tick **"Click" and the words on a button, link or menu**, under **Other programs** in
+Settings, and you can press what a window shows by saying "click"
 and its name: "click OK", "click save", "click file", "click remember my choice".
 
 - It works on buttons, links, tick boxes, tabs, menus and the things in lists. The
@@ -707,7 +707,7 @@ shut down    = ask first
 **Running programs is off until you switch it on.** A phrase can be misheard, and a
 video can say it. So:
 
-- `run:` lines do nothing until **Let my own commands run programs** is ticked, in the
+- `run:` lines do nothing until **Let my commands run programs** is ticked, in the
   same box in Settings. Said before that, a notice says where the tick box is.
 - A command that runs a program has to be two words or more: one short word is what a
   noise is most easily taken for.

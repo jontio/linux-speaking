@@ -90,7 +90,7 @@ class WhatItIsCalled(unittest.TestCase):
         with open(os.path.join(models, mine, training.ABOUT), "w") as f:
             json.dump({"name": "Evening voice", "base": base.key}, f)
         listed = dict(settings.available_models(models))
-        self.assertTrue(listed[mine].startswith("Evening voice: Parakeet v2 retrained to your voice"))
+        self.assertTrue(listed[mine].startswith("Evening voice: Parakeet v2 trained on your voice"))
         self.assertTrue(listed[base.folder].startswith("Parakeet"))
         self.assertEqual(training.label(models, base.folder), "")
 

@@ -345,7 +345,7 @@ def label(model_dir: str, folder: str) -> str:
     if not said.get("name"):
         return ""
     base = BY_KEY.get(said.get("base", ""))
-    return (f"{said['name']}: {base.label if base else 'a model'} retrained to your voice"
+    return (f"{said['name']}: {base.label if base else 'a model'} trained on your voice"
             f"  ({folder})")
 
 
@@ -917,7 +917,7 @@ def describe(said: dict) -> tuple:
     if state == "comparing":
         return "Comparing it with the model it started from…", "A minute or two."
     if state == "done":
-        return f"Finished: “{name}” is among the speech models.", result_text(said)
+        return f"Finished. \"{name}\" is in the list of models.", result_text(said)
     if state == "stopped":
         done = said.get("finished", 0)
         return ("Stopped.", (f"{done} of {said.get('passes', 0)} passes are done and kept. "

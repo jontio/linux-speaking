@@ -9,7 +9,7 @@ retraining one to it. All of them hear English only. Back to the [README](../REA
 - [Parakeet](#parakeet)
 - [Noises written as words](#noises-written-as-words)
 - ["That was a noise"](#that-was-a-noise)
-- [Leave out whispering](#leave-out-whispering)
+- [Ignore whispering](#ignore-whispering)
 - [Installing and removing models](#installing-and-removing-models)
 - [Copying the speech models in by hand](#copying-the-speech-models-in-by-hand)
 - [Testing the models on your voice](#testing-the-models-on-your-voice)
@@ -36,7 +36,7 @@ Unified:
   models, where **Install** beside it downloads it. Then choose it as the model used for
   dictation.
 
-In the lists it is called "Parakeet Unified: recommended, the best so far". Parakeet
+In the lists it is called "Parakeet Unified: recommended". Parakeet
 Unified is NVIDIA's Parakeet Unified 0.6b, under the NVIDIA Open Model License. There
 is more about it [below](#parakeet).
 
@@ -90,11 +90,11 @@ tried again by itself the next time the microphone hears a sound.
 Nearly every setting is about what is done with the words, and works the same whichever
 model wrote them, on this computer or another: the commands, the punctuation words,
 "wake" and "sleep", your own words. A few are about the listening itself, and a tick box
-that would do nothing with the model in use is greyed, has "(no effect at present)"
+that would do nothing with the model in use is greyed, has "(not available now)"
 after its words, and says why in its tip (rest the mouse on it, or tab to it). It can still be ticked, for when
 it will do something.
 
-- **Leave out sounds that aren't speech** is for Parakeet models.
+- **Ignore sounds that aren't speech** is for Parakeet models.
 - **Second opinions** want two more models installed to give them.
 - **Quicker recognition** is for Whisper; with a Parakeet model it only quickens what
   Whisper still hears, which is spelling, source code and second opinions.
@@ -142,7 +142,7 @@ press, it will now and then write a word for it, nearly always "yeah", "uh" or "
 So each phrase it writes words for is also put to a voice detector (Silero's, the one
 Whisper already uses), and a phrase with nothing like speech in it is left out, as is one
 of those few words with no clear speech behind it. A real "yeah" is kept. It adds a few
-thousandths of a second to a phrase. **Leave out sounds that aren't speech** in Settings
+thousandths of a second to a phrase. **Ignore sounds that aren't speech** in Settings
 switches it off.
 
 How well it does: tried on some 750 recorded noises of things, such as typing, mouse
@@ -190,9 +190,9 @@ detector found and how sure the recogniser was. Only those files are counted, pr
 and deleted: any other sound you put in that folder is left alone. Sounds that are left
 out without being marked are not kept; the log only says that one was, and why.
 
-## Leave out whispering
+## Ignore whispering
 
-**Leave out whispering**, also under **Hearing** and off to begin with, is for saying
+**Ignore whispering**, also under **Hearing** and off to begin with, is for saying
 something under your breath, to yourself or to the person beside you, without it being
 written.
 
@@ -458,7 +458,7 @@ own, counted from openly licensed writing, did a little worse than the one chose
 
 ## The model that checks what makes sense
 
-With **Put right what was just typed** ticked (as it is to begin with), a small language
+With **Correct earlier words from context** ticked (as it is to begin with), a small language
 model checks the few places where a recogniser most often writes something nobody would:
 a spoken command heard as a word ("comma" after "Hi Joe" sounds like "common", and
 "coma" and "karma" are heard too), and a sign-off said by itself on its line ("Cheers"
@@ -482,8 +482,8 @@ no better.
 
 ## Hearing each phrase with the end of the one before
 
-A Parakeet model hears each phrase by itself, cut where you paused. With **Hear each phrase
-with the end of the one before** ticked (under Speed, as it is to begin with), the last four
+A Parakeet model hears each phrase by itself, cut where you paused. With **Use the previous
+phrase as context** ticked (under Speed, as it is to begin with), the last four
 seconds of the phrase before are heard with it, as you said them, and only the words the
 model puts after the join are typed: by the model's own times for its words, with a word
 begun before the join and a mark written at the join left to the phrase before. What the

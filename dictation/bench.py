@@ -13,7 +13,7 @@ from .words import Lexicon
 WAYS = (("said", "only where \"full stop\" is said"),
         ("pause", "at every pause"),
         ("words", "where the words show a sentence ended"))
-SHORT = {"said": "said", "pause": "at every pause", "words": "where the words decide"}
+SHORT = {"said": "only when said", "pause": "at every pause", "words": "automatic"}
 ERRORS = ("ends_missed", "ends_wrong", "commas_missed", "commas_wrong", "capitals_wrong")
 
 

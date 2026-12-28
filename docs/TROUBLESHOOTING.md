@@ -49,7 +49,7 @@ Five things say what the program is doing:
   only commands are acted on. Untick it to dictate.
 - **A command of my own does nothing.** Its words have to be said by themselves, exactly
   as written before the equals sign. Settings lists under the box any line it couldn't
-  understand, and why. A line with `run:` needs **Let my own commands run programs**
+  understand, and why. A line with `run:` needs **Let my commands run programs**
   ticked. On Linux, pressing keys needs the desktop's leave: it asks the first time.
 - **"Wake up" is ignored.** Open the microphone level from the tray icon's menu and
   speak. The bar should turn green. If it barely moves, or stays grey or blue, the
@@ -185,7 +185,7 @@ Five things say what the program is doing:
   switch as well: in Windows' Settings, under Privacy and security, then Microphone,
   "Let desktop apps access your microphone" must be on. When Windows won't open the
   microphone at all, a notice says so and names that switch.
-- **A headset isn't in the list of microphones.** Press **Look again** beside the
+- **A headset isn't in the list of microphones.** Press **Refresh** beside the
   chooser in Settings. Windows gives a fresh list only while nothing is being recorded,
   so listening stops for a moment while it is read. (When Settings opens, the list is
   read only as far as Windows allows without that.) If the microphone can't be opened

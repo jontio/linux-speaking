@@ -145,7 +145,7 @@ icon's menu.
   pad's +, which is what it had, and is not shown the welcome window.
 - **Choose your microphone** in Settings if the level doesn't move when you talk.
   Windows' default recording device isn't always the one you expect. For a headset
-  plugged in while the app is running, press **Look again** beside the chooser: Windows
+  plugged in while the app is running, press **Refresh** beside the chooser: Windows
   gives a fresh list only while nothing is being recorded, so listening stops for a
   moment while it is read. A microphone you chose that isn't plugged in now is shown as
   "(not connected now)"; Windows' default device is listened to meanwhile, and a notice

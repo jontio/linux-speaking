@@ -101,7 +101,7 @@ Keywords, numbers and brackets are judged the same either way. To add clangd on 
 
 ## Switching it off
 
-This is one setting, "VS Code C/C++ coding commands", in the Settings window. With it
+This is one setting, "C and C++ commands in VS Code", in the Settings window. With it
 off, C and C++ files are treated as plain text.
 
 It is a first version: speech models are trained on prose, so expect to correct it more

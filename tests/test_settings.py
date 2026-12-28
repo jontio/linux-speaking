@@ -28,7 +28,7 @@ class Defaults(unittest.TestCase):
         # And "click" says whose words, in the line itself: nothing of it is put away in
         # its help, as what a long line says in brackets is.
         self.assertEqual(labels["click"],
-                         '"Click" and the words on a button, link or menu in the window in front')
+                         '"Click" and the words on a button, link or menu')
 
     def test_the_words_that_wake_it_and_send_it_to_sleep(self):
         s = Settings()
