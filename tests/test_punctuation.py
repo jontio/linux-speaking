@@ -35,6 +35,20 @@ class TheRule(unittest.TestCase):
         self.assertEqual(decide("?", none=0.8, stop=0.1, question=0.1), "?")
         self.assertEqual(decide("!", none=0.8, stop=0.2), "!")
 
+    def test_a_comma_goes_before_a_word_that_joins_on_where_it_is_the_likelier(self):
+        def before(phrase, held=".", **chances):
+            return WordsDecider(Chances(**chances)).decide("planted in the garden", phrase, held)
+        self.assertEqual(before(" and they are looking good", none=0.2, comma=0.5, stop=0.3), ",")
+        self.assertEqual(before(" And they are looking good", none=0.2, comma=0.5, stop=0.3), ",")
+        self.assertEqual(before(" and they are looking good", none=0.2, comma=0.3, stop=0.5), ".")
+        self.assertEqual(before(" they are looking good", none=0.2, comma=0.5, stop=0.3), ".")
+        # Where the recogniser heard a question or an exclamation, that is not a guess at a pause.
+        self.assertEqual(before(" and they are looking good", "?", comma=0.5, question=0.3), "?")
+
+    def test_a_stop_taken_away_leaves_a_comma_only_where_one_is_likely(self):
+        self.assertEqual(decide(".", none=0.35, comma=0.62, stop=0.03), ",")
+        self.assertEqual(decide(".", none=0.42, comma=0.55, stop=0.03), "")
+
     def test_a_full_stop_becomes_a_question_mark_where_the_words_ask(self):
         self.assertEqual(decide(".", stop=0.3, question=0.6), "?")
         self.assertEqual(decide(".", stop=0.4, question=0.5), ".")       # not by enough

@@ -352,6 +352,13 @@ Windows target for other programs' text boxes also is: `WebBoxTarget` only repla
 box is found and read, and how keys are pressed. `targets.py` asks it last, so a file open
 in VS Code's editor still goes through VS Code's own extension.
 
+With one exception, on Windows too. To VS Code's extension the open file is the active
+editor wherever the keyboard is, a chat panel beside it included. So when the extension
+says it is ready, the target for other text boxes is asked whether the keyboard is in a box
+that isn't the file (the request `panel`). It is told by the class names the page gives the
+box and what it is inside (`in_vscodes_file`): the file's editor is VS Code's own kind of
+box, within the part of the window that holds the open files.
+
 ### Word and Outlook, on Windows
 
 `word_target.py` runs in the engine and speaks to Word through COM, Word's automation
@@ -400,8 +407,14 @@ words in one of four ways, by what the program in front is:
 
 Commands such as "scratch that" are key presses everywhere.
 
-Two things about web pages, and programs built from them, shape how it reads:
+Three things about web pages, and programs built from them, shape how it reads:
 
+- They describe their pages only once something asks, and stop again after a while. The
+  first answer to "what has the keyboard?" is then a part of the window with no text in it:
+  for Claude's panel in VS Code, the empty frame the panel is shown in. So such an answer
+  isn't taken at once (`_focused_box`): the window is searched for the one box that says it
+  has the keyboard, and Windows is asked again over the next second. That wait is made at
+  most every five seconds, as the keyboard may really be on a button.
 - What has the keyboard can be the whole page, with the text box somewhere inside it, and
   reading on from the cursor runs out of the box into the page. So the box is looked for
   from the cursor outwards, and only its own text is read. A cursor at the end of the box

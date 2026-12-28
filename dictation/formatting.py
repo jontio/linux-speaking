@@ -281,6 +281,19 @@ _MONTHS = frozenset("january february march april may june july august september
                     "november december".split())
 
 
+# The ones that are nothing else: "may", "march" and "august" are words of their own, and so
+# is "sun" and the like, which are not looked for. ("May" and "March" are left as heard.)
+_ALWAYS_A_DATE = re.compile(
+    r"(?<![\w@#/\\.'’_-])(" + "|".join(sorted((_DAYS | _MONTHS) - {"may", "march", "august"}))
+    + r")(?=s?(?:['’]s)?(?![\w@/\\_-]|\.\w))")
+
+
+def with_dates_capitalised(text: str) -> str:
+    """`text` with the capital that a day or a month always has, where the recogniser left
+    it off: "the twenty-third of november"."""
+    return _ALWAYS_A_DATE.sub(lambda m: m.group(1).capitalize(), text)
+
+
 def without_greeting_comma(text: str) -> str:
     """`text` without the comma the recogniser puts after "Hello" and the like."""
     def join(m: re.Match) -> str:
@@ -676,6 +689,8 @@ def fit(
         text = said_in_a_letter(text, before)   # "Hi joe, common": "Hi Joe" and the comma said
     except ImportError:
         pass                            # an older copy of the rules, in Writer's extension
+
+    text = with_dates_capitalised(text)
 
     after_text = after.lstrip(" \t")
     mid_sentence = bool(after_text) and after_text[0] not in BREAKS + "\n\r"

@@ -40,8 +40,11 @@ For anything else, there is one setting: see [Other programs](#other-programs).
   heading or list marker the next words start with a capital. "New line" inside a list
   starts the next item, and on an empty item ends the list. "Bold that" and "italicize
   that" wrap the words in `**` and `*`. Words go into the file you have open, even if the
-  keyboard is in the terminal or chat panel. In C and C++ files it switches to rules for
-  source code: see [Programming in C and C++](PROGRAMMING.md).
+  keyboard is in the terminal. With the keyboard in a chat panel they go into the chat, if
+  **Dictate into other programs' text boxes** is ticked, and into the file if it isn't:
+  see [below](#vs-codes-panels-and-other-programs-built-from-a-web-browser). In C and C++
+  files it switches to rules for source code: see
+  [Programming in C and C++](PROGRAMMING.md).
 - **Visual Studio Code and Thunderbird** look for the words of "select" and "correct"
   themselves, and for exactly those words. So a few things that are found elsewhere are
   not found there: "U.S." when the recogniser writes what you said as "US", without the
@@ -83,14 +86,17 @@ sends the message. There are no choice numbers and no bold or italic. The new Ou
 
 ## VS Code's panels, and other programs built from a web browser
 
-This part is for Linux.
+With **Dictate into other programs' text boxes** ticked, your words go into the chat box of
+an assistant in VS Code, such as Claude's, whenever the keyboard is in it: whether the chat
+is a tab of its own or a panel beside a file that is open. The same goes for VS Code's
+other boxes, such as the one for a commit's message. With the keyboard in the file, or in
+the terminal with a file open, they go into the file, through VS Code's own extension. The
+tray icon's tip says "VS Code's panel" or "VS Code".
 
-The same setting covers the text boxes that Qt and GTK don't draw: the chat box of an
-assistant in VS Code, VS Code's terminal, and the boxes of programs built from a web
-browser. In VS Code that is only while no file is the one in front in its editor: with a
-file there, your words go into the file through VS Code's own extension, wherever the
-keyboard is. (A chat that is open as a tab of its own, in front of the files, counts as
-no file in front.)
+On Windows there is nothing more to set up. The rest of this part is for Linux.
+
+The same setting covers the other text boxes that Qt and GTK don't draw: VS Code's terminal
+while no file is open, and the boxes of programs built from a web browser.
 
 These programs let their text boxes be read through the accessibility interface, but not
 written. So Linux Speaking reads what is around the cursor there, and types the words as

@@ -151,6 +151,9 @@ Five things say what the program is doing:
 - **The tip says dictation into Thunderbird is off.** Another program is using the port
   on this computer that the add-on calls, 47613. Close that program, then quit Linux
   Speaking from the tray icon's menu and start it again.
+- **What you say for a chat box in VS Code goes into the file that is open.** Tick
+  **Dictate into other programs' text boxes** in Settings: without it, only the file can be
+  typed into.
 - **Nothing is typed into VS Code's chat box or terminal.** Tick **Dictate into other
   programs' text boxes** in Settings, then close VS Code and open it again. The desktop
   also has to let Linux Speaking press keys: if the tip says it didn't, see

@@ -9,6 +9,7 @@ import time
 from . import client
 
 REPICK_SECONDS = 0.7
+PANEL = "VS Code's panel"   # a text box in VS Code's window that isn't the file open there
 
 
 class Targets:
@@ -62,7 +63,10 @@ class Targets:
             self._send, self.name = self.editor.request, self.editor.name
             return
         if self.vscode is not None and self.vscode.request({"op": "status"}).get("ready"):
-            self._send, self.name = self.vscode.request, self.vscode.name
+            if self._in_a_panel():
+                self._send, self.name = self.other.request, PANEL
+            else:
+                self._send, self.name = self.vscode.request, self.vscode.name
             return
         if self.office is not None and self.office.request({"op": "status"}).get("ready"):
             self._send, self.name = self.office.request, self.office.name
@@ -72,6 +76,14 @@ class Targets:
             return
         self._send = client.request
         self.name = "Writer" if client.request({"op": "status"}).get("ready") else ""
+
+    def _in_a_panel(self) -> bool:
+        """Whether, with a file open in VS Code, the keyboard is in a text box beside it: an
+        assistant's chat box, say. The words go where the keyboard is. VS Code's extension
+        can't tell (the file is still "the active editor" to it), and what was meant for
+        the chat box used to go into the file. Where the box can't be typed into, that is
+        said, as for any other box: the words don't go into the file instead."""
+        return self.other is not None and bool(self.other.request({"op": "panel"}).get("panel"))
 
     def describe(self) -> str:
         """Each target's own answer to "are you in front?", for the log."""

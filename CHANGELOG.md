@@ -2,6 +2,24 @@
 
 ## Unreleased
 
+- **In VS Code, what you say goes into the chat box when the keyboard is there.** With a
+  file open and the keyboard in an assistant's panel beside it (Claude's, say), the words
+  went into the file: VS Code's extension can't tell that the keyboard has left it. Now the
+  box that has the keyboard is looked at first, on Linux and on Windows. It needs "Dictate
+  into other programs' text boxes" ticked, as before.
+- **The first phrase after a while is no longer lost in VS Code on Windows**, and in other
+  programs built from a browser. They only start to describe their text boxes when asked,
+  and the first answer was taken as "nothing to type into". They are asked again now, for up
+  to a second, and the box is looked for inside the window.
+- **Fewer full stops where a comma belongs.** Where the words decide the full stops, a
+  phrase that goes on with "and", "but", "so", "which" and the like gets a comma before it
+  where that is likelier than a sentence end: "in the garden, and they are looking good",
+  where it was "in the garden. And they are…". A comma is put a little more readily, too,
+  where the recogniser's full stop is taken away. Over 613 joins cut from written sentences,
+  of 81 commas the ones that came out as full stops fell from 26 to 14, and the ones left
+  out from 37 to 28, with no more sentence ends lost.
+- Days and months get their capital wherever they stand: "the twenty-third of november" is
+  now "of November". ("May", "March" and "August" are left as heard: they are words too.)
 - **"Correct" said with a pause, and a whole sentence said again, puts that sentence
   right.** The recogniser writes a comma after "correct" wherever you paused ("Correct, I
   guess I'll carry on the other side"), and it used to be typed as a sentence unless only

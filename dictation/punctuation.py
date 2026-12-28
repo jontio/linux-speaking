@@ -20,8 +20,10 @@ join is read. Then:
 
 - where the recogniser wrote a full stop, a question mark or an exclamation mark, it stays
   unless the model gives a sentence end there less than 5 in 100; then a comma, if the model
-  is sure of one (80 in 100), else nothing. A full stop becomes a question mark where the
-  model is 20 in 100 surer of that.
+  is fairly sure of one (60 in 100), else nothing. A full stop becomes a question mark where
+  the model is 20 in 100 surer of that. And where the next phrase starts with a word that
+  joins on ("and", "but", "which"), a comma takes the stop's place if the model finds the
+  comma the likelier of the two: "…in the garden, and they are looking good".
 - where the recogniser wrote none, a full stop (or a question mark) goes in if the model gives
   one 50 in 100 or more; else the recogniser's comma, colon or semicolon stays, or a comma
   goes in if the model gives one 50 in 100.
@@ -37,6 +39,12 @@ in natural dictation, with its long sentences, that made run-on sentences. From 
 (over 2,729 pauses where the recogniser wrote a stop) it takes it away at one real end in
 eleven, and keeps 15 in 100 of the stops at pauses in mid-sentence, where it kept 10. A
 decision takes a few thousandths of a second.
+
+The two rules for commas were set on joins cut out of this program's own documentation (2,682
+of them, the recogniser taken to have written a full stop at each) and checked on others cut
+out of the sentences for reading aloud (613). Of the 81 commas in those, 26 came out as full
+stops and 37 as nothing; now 14 and 28 do. No more real sentence ends are lost (18 of 200,
+and 9 of those now get a comma where 5 did), and no comma was put where none belonged.
 """
 from __future__ import annotations
 
@@ -64,12 +72,16 @@ IN_ARCHIVE = "./sherpa-onnx-online-punct-en-2024-08-06/"   # as the names stand 
 
 # The rule, as set on the dictation described above.
 KEEP = 0.05          # keep the recogniser's sentence end if P(. or ?) is at least this
-COMMA = 0.8          # where its end is taken away: a comma if P(,) is at least this
+COMMA = 0.6          # where its end is taken away: a comma if P(,) is at least this
 COMMA_ADDED = 0.5    # where it wrote none: a comma if P(,) is at least this
 ADD = 0.5            # where it wrote none: a sentence end if P(. or ?) is at least this
 QUESTION = 0.2       # a full stop kept becomes "?" if P(?) is this much more than P(.)
 LEFT_WORDS, RIGHT_WORDS, MOST_TOKENS = 30, 12, 150
 MOST_PIECES = 24     # a word of more pieces than this is shown as one unknown piece
+
+# Words that join what follows them on to what came before. A sentence can start with one,
+# but where the model finds a comma likelier than a sentence end before it, it is a comma.
+JOINS_ON = frozenset("and but or so yet nor which because though although while".split())
 
 _MAX_ROW = 200       # sherpa-onnx's longest row of pieces
 
@@ -317,6 +329,8 @@ class WordsDecider(joins.Decider):
         ending = stop + question
         if held in joins.ENDS:
             if ending >= KEEP:
+                if held == "." and comma > ending and model_words(phrase.split()[0])[0] in JOINS_ON:
+                    return ","
                 return "?" if held == "." and question - stop >= QUESTION else held
             return "," if comma >= COMMA else ""
         if ending >= ADD:

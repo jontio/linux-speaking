@@ -37,6 +37,11 @@ oleacc.AccessibleObjectFromWindow.argtypes = [
     wintypes.HWND, wintypes.DWORD, ctypes.c_char_p, ctypes.POINTER(ctypes.c_void_p)]
 
 
+def in_front():
+    """The handle of the window in front, or None."""
+    return user32.GetForegroundWindow() or None
+
+
 def focused() -> tuple:
     """(program, window class, window handle) of the control that has the keyboard.
 

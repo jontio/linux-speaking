@@ -29,8 +29,13 @@ FAR_PACED = 300    # where keys go one at a time, about a hundred a second
 WHOLE = 20000      # the most text looked through for "select ..."
 MOST = 400000      # the longest text an edit box is asked for whole, each time
 UP = 12            # how far out from the cursor the text box is looked for
+OUT = 40           # how far out from a box in VS Code it is asked what the box is part of
 SLACK = 4          # screen pixels by which text before the cursor may seem to pass it
 SETTLE = 0.04      # seconds between two looks at a box, to see that typing into it has ended
+# A program built from a browser is asked again after each of these (in seconds) when it
+# hasn't said where the keyboard is, and that wait is not made again for WAIT_AGAIN.
+WAITS = (0.1, 0.2, 0.3, 0.4)
+WAIT_AGAIN = 5.0
 OBJID_CARET = 0xFFFFFFF8   # "give me this window's text cursor"
 INVISIBLE = 0x8000         # its state when there is none to be seen
 # Characters nobody sees, which some programs keep in a line with nothing on it.
@@ -287,6 +292,26 @@ def right_to_left(text: str) -> bool:
     return any(unicodedata.bidirectional(c) in ("R", "AL") for c in text)
 
 
+def in_vscodes_file(classes: list) -> bool:
+    """Whether a box in VS Code's window that has the keyboard is the file open in its
+    editor, which VS Code's own extension types into, and not one of the boxes around it:
+    an assistant's chat box, the search box, a commit's message.
+
+    `classes` are the names the page gives the box and each thing it is inside, from the
+    box outwards. The terminal counts as the file: what is said there has always gone into
+    the file that is open.
+    """
+    own = classes[0].split() if classes else []
+    if "xterm-helper-textarea" in own:
+        return True
+    if "inputarea" not in own and "native-edit-context" not in own:
+        return False                      # not VS Code's own kind of editor at all
+    # That kind is used for small boxes too, such as a chat's. The file's is in the part of
+    # the window that holds the open files.
+    return any(part in ("editor-instance", "editor-group-container")
+               for name in classes[1:] for part in name.split())
+
+
 def program_name(exe: str) -> str:
     stem = exe[:-4] if exe.lower().endswith(".exe") else exe
     return NAMES.get(stem.lower(), stem[:1].upper() + stem[1:]) or "another program"
@@ -332,6 +357,8 @@ class KeysTarget:
         self._edit = None                 # its window, if that can be handed text whole
         self._edit_text = None            # for a box asked by message: its text, cursor, window, kind
         self._uia = None
+        self._inside = None               # (window, box): one found by looking, see _box_inside
+        self._waited = -WAIT_AGAIN        # when a program was last waited for, see _focused_box
         self._acc = None                  # the older accessibility interface, for the cursor
         self._jobs: queue.Queue = queue.Queue()
         if look is None and self.OWN_THREAD:
@@ -341,7 +368,9 @@ class KeysTarget:
     def request(self, message: dict, timeout: float = 6.0) -> dict:
         """Answer one request, in the same form as the Writer extension. Never raises."""
         if not self.everything():
-            return {"ok": True, "ready": False} if message.get("op") == "status" else dict(NOT_FOCUSED)
+            if message.get("op") in ("status", "panel"):
+                return {"ok": True, "ready": False}
+            return dict(NOT_FOCUSED)
         if self._look is not None or not self.OWN_THREAD:   # under test, or no thread needed
             return self._answer(message)
         done, box = threading.Event(), {}
@@ -370,16 +399,113 @@ class KeysTarget:
             return {"ok": False, "why": "error", "error": str(e)[:200]}
 
     # ---- reading the text box that has the keyboard -------------------------------------
+    def _ready_to_ask(self) -> None:
+        """Make the accessibility interface ready, the first time."""
+        if self._uia is not None:
+            return
+        import comtypes.client
+        comtypes.client.GetModule("UIAutomationCore.dll")
+        from comtypes.gen import UIAutomationClient
+        self._api = UIAutomationClient
+        self._uia = comtypes.client.CreateObject(
+            UIAutomationClient.CUIAutomation, interface=UIAutomationClient.IUIAutomation)
+
+    def _focused_box(self):
+        """What has the keyboard, as Windows says; asked again, and looked for inside the
+        window, where a program built from a browser hasn't said properly yet.
+
+        Such a program (VS Code is one) only starts to describe its pages when it is asked
+        about them, and stops again after a while of nobody asking. The first answer is then
+        some part of the window with no text in it, such as the empty frame that an
+        assistant's panel is shown in; a moment later it is the box in the panel. Taken at
+        its first word, the first phrase after a while was "nothing to type into".
+        """
+        element = self._uia.GetFocusedElement()
+        if (element.CurrentFrameworkId or "") != "Chrome" or self._has_text(element):
+            return element
+        found = self._box_inside(element)
+        if found is not None:
+            return found
+        # Not waited for each time: the keyboard may really be on a button or in a list.
+        now = time.monotonic()
+        if now - self._waited < WAIT_AGAIN:
+            return element
+        for wait in WAITS:
+            time.sleep(wait)
+            element = self._uia.GetFocusedElement()
+            if self._has_text(element):
+                break
+            found = self._box_inside(element)
+            if found is not None:
+                return found
+        self._waited = time.monotonic()
+        return element
+
+    def _has_text(self, element) -> bool:
+        return bool(element.GetCurrentPattern(self._api.UIA_TextPatternId))
+
+    def _box_inside(self, element):
+        """The one text box of the window in front that says it has the keyboard, where
+        `element`, which Windows says has it, says itself that it hasn't. None if there is
+        no such box, or more than one."""
+        if element.CurrentHasKeyboardFocus:
+            return None                   # a button, a list, the menu: keys do go there
+        from . import winapi
+        window = winapi.in_front()
+        if not window:
+            return None
+        api, uia = self._api, self._uia
+        try:
+            if (self._inside is not None and self._inside[0] == window
+                    and self._inside[1].CurrentHasKeyboardFocus):
+                return self._inside[1]    # the one found last time: looking takes a while
+        except Exception:
+            pass                          # it has gone
+        self._inside = None
+        try:
+            box = uia.CreateOrCondition(
+                uia.CreatePropertyCondition(api.UIA_ControlTypePropertyId, api.UIA_EditControlTypeId),
+                uia.CreatePropertyCondition(api.UIA_ControlTypePropertyId, api.UIA_ComboBoxControlTypeId))
+            wanted = uia.CreateAndCondition(
+                box, uia.CreatePropertyCondition(api.UIA_HasKeyboardFocusPropertyId, True))
+            found = uia.ElementFromHandle(window).FindAll(api.TreeScope_Descendants, wanted)
+            if found.Length != 1:
+                return None
+            self._inside = (window, found.GetElement(0))
+            return self._inside[1]
+        except Exception:
+            return None
+
+    def _panel(self) -> bool:
+        """With VS Code in front: whether the keyboard is in a text box of its window that
+        isn't the file open in its editor. Its extension can't tell: it has the file down as
+        the one in use wherever the keyboard is."""
+        if self._look is not None:
+            return False
+        self._ready_to_ask()
+        api = self._api
+        element = self._focused_box()
+        if element.CurrentIsPassword or element.CurrentControlType not in (
+                api.UIA_EditControlTypeId, api.UIA_ComboBoxControlTypeId):
+            return False
+        classes, walker = [element.CurrentClassName or ""], self._uia.RawViewWalker
+        if not self._has_text(element):
+            return False                  # it couldn't be typed into anyway
+        node = element
+        for _ in range(OUT):
+            try:
+                node = walker.GetParentElement(node)
+                if not node:
+                    break
+                classes.append(node.CurrentClassName or "")
+            except Exception:             # nothing further out
+                break
+        return not in_vscodes_file(classes)
+
     def _box(self):
         if self._look is not None:
             return self._look()
-        import comtypes.client
-        if self._uia is None:
-            comtypes.client.GetModule("UIAutomationCore.dll")
-            from comtypes.gen import UIAutomationClient
-            self._api = UIAutomationClient
-            self._uia = comtypes.client.CreateObject(
-                UIAutomationClient.CUIAutomation, interface=UIAutomationClient.IUIAutomation)
+        self._ready_to_ask()
         api = self._api
         from . import winapi
         program, window_class, window = winapi.focused()
@@ -388,7 +514,7 @@ class KeysTarget:
             done, box = self._edit_box(program, window_class, window)
             if done:
                 return box
-        element = self._uia.GetFocusedElement()
+        element = self._focused_box()
         self.seen = f"{program} control type {element.CurrentControlType}"
         # A browser, or a program built from one, takes characters sent as themselves, in
         # a burst. Windows 11's Notepad doesn't: it writes the last character of a burst
@@ -403,6 +529,8 @@ class KeysTarget:
         pattern = raw.QueryInterface(api.IUIAutomationTextPattern) if raw else None
         if pattern is None:
             self.seen += ", no text to read"
+            if not element.CurrentHasKeyboardFocus:
+                self.seen += ", and it says it hasn't got the keyboard"
             return None
         chosen = pattern.GetSelection()
         if chosen.Length < 1:
@@ -578,6 +706,8 @@ class KeysTarget:
         op = m.get("op")
         if op == "command" and m.get("name") == "cancel_choices":
             return {"ok": True}
+        if op == "panel":
+            return {"ok": True, "panel": self._panel()}
         box = self._box()
         if op == "status":
             if box is not None:

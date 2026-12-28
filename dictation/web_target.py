@@ -20,7 +20,7 @@ import threading
 import time
 
 from . import config
-from .keys_target import READ, Box, KeysTarget, presses
+from .keys_target import OUT, READ, Box, KeysTarget, in_vscodes_file, presses
 from .portal_keys import NotAllowed, shared, typable
 from .selecting import find_nearest
 
@@ -28,6 +28,8 @@ OBJECT = "￼"        # stands in a box's text for something inside it that isn'
 MOST = 50000             # the longest text read whole
 ASK_WAIT = 25.0          # how long a phrase waits for the desktop's question to be answered
 ASK_AGAIN = 300.0        # after a refusal, how long before the question is put again
+LOOK_AGAIN = 2.0         # after finding no box with the keyboard beside a file in VS Code, how
+                         # long before the window is searched again: that can take a while
 
 
 def without_decoration(text: str, first: int, last: int, positions) -> tuple:
@@ -65,6 +67,7 @@ class WebBoxTarget(KeysTarget):
         self._program = ""
         self._asking = None      # the thread putting the desktop's question, while it is open
         self._refused = 0.0      # when the question was last refused
+        self._no_box_until = 0.0 # when to search VS Code's window again: see _panel
         self.problem = ""        # why keys can't be pressed, for the person to read: "" if they can
         self.log = lambda message: print(message, flush=True)
 
@@ -120,6 +123,29 @@ class WebBoxTarget(KeysTarget):
             except Exception:
                 continue
         return None
+
+    def _panel(self) -> bool:
+        """With VS Code in front: whether the keyboard is in a text box of its window that
+        isn't the file open in its editor. (The desktop's leave to press keys isn't asked
+        for here: with the keyboard in the file, none is needed.)"""
+        now = time.monotonic()
+        if self._object is None and now < self._no_box_until:
+            return False
+        o = self._focused()
+        if o is None:
+            done = time.monotonic()
+            self._no_box_until = done + max(LOOK_AGAIN, 4 * (done - now))
+            return False
+        classes = []
+        for _ in range(OUT):
+            try:
+                classes.append((o.get_attributes() or {}).get("class", ""))
+                o = o.get_parent()
+            except Exception:
+                break
+            if o is None:
+                break
+        return bool(classes) and not in_vscodes_file(classes)
 
     # ---- reading it -------------------------------------------------------------------
     def _decoration(self, o, text: str) -> list:

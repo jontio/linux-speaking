@@ -34,6 +34,23 @@ class ExamplesFromTheChat(unittest.TestCase):
         self.assertEqual(run("Hello", "Comma."), "Hello,")
 
 
+class DaysAndMonths(unittest.TestCase):
+    """A day or a month has a capital wherever it stands, however the recogniser wrote it."""
+
+    def test_they_get_their_capital(self):
+        self.assertEqual(run("", "Monday the twenty-third of november."), "Monday the twenty-third of November")
+        self.assertEqual(run("See you", "on monday or tuesday, or in january's sales"),
+                         "See you on Monday or Tuesday, or in January's sales")
+        self.assertEqual(run("We meet", "on mondays"), "We meet on Mondays")
+
+    def test_words_that_are_something_else_too_are_left(self):
+        self.assertEqual(run("They", "may march in august company"), "They may march in august company")
+
+    def test_names_of_files_and_addresses_are_left(self):
+        for text in ("friday.txt", "notes/monday", "joe@sunday.com", "my_friday", "friday-notes"):
+            self.assertEqual(run("Open", text), "Open " + text)
+
+
 class GreetingComma(unittest.TestCase):
     """The recogniser writes "Hello, Bob". With the setting, the comma is left out."""
 
